@@ -6,6 +6,7 @@ export * from "./guided-eval-designer.js";
 export * from "./init-runtime-command.js";
 export * from "./review-command.js";
 export * from "./calibrate-command.js";
+export * from "./ablate-command.js";
 export * from "./improve-command.js";
 export * from "./install-skills-command.js";
 export * from "./json-output.js";

@@ -151,6 +151,7 @@ async function runCase({ planned, evalCase, trial }: CaseWork, plan: EvalRunPlan
         judgeModel: options.judgeModel,
         agentDir: options.agentDir,
         compare: options.compare ?? false,
+        attachSkill: options.attachSkill,
         extraSkillPaths: options.extraSkillPaths ?? [],
         contextMode: options.contextMode ?? "isolated",
         sandbox: options.sandbox ?? evalCase.sandbox ?? "none",

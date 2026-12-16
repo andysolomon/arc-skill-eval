@@ -59,6 +59,14 @@ arc-skill-eval calibrate <feedback.json>
                          [--seed <n>]
                          [--json]
 
+arc-skill-eval ablate <skill-dir>
+                      --config <ablation.json>
+                      [--runtime pi-sdk|codex|claude-code|cursor-agent|copilot|replay]
+                      [--replay-fixture <path>]
+                      [--trials <n>]
+                      [--output-dir <path>]
+                      [--json]
+
 arc-skill-eval improve --from-feedback <feedback.json>
                        [--dry-run]
                        [--summary | --json]

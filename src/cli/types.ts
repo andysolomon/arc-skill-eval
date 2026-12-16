@@ -42,6 +42,24 @@ export interface InitRuntimeCliOptions {
   force?: boolean;
 }
 
+export interface AblateCliOptions {
+  /** Print a machine-readable JSON result on stdout (see docs/cli-json-contract.md). */
+  json?: boolean;
+  skillDir: string;
+  configPath: string;
+  outputDir?: string;
+  agentDir?: string;
+  caseIds?: string[];
+  model?: ModelSelection;
+  judgeModel?: ModelSelection;
+  runtime?: string;
+  replayFixture?: string;
+  sandbox?: SandboxMode;
+  trials?: number;
+  concurrency?: number;
+  caseTimeoutMs?: number;
+}
+
 export interface CalibrateCliOptions {
   /** Print a machine-readable JSON result on stdout (see docs/cli-json-contract.md). */
   json?: boolean;
@@ -159,6 +177,7 @@ export type ParsedCliCommand =
   | ({ command: "init-runtime" } & InitRuntimeCliOptions)
   | ({ command: "review" } & ReviewCliOptions)
   | ({ command: "calibrate" } & CalibrateCliOptions)
+  | ({ command: "ablate" } & AblateCliOptions)
   | ({ command: "improve" } & ImproveCliOptions)
   | ({ command: "create" } & CreateCliOptions)
   | ({ command: "browse" } & BrowseCliOptions)

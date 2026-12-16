@@ -1,4 +1,5 @@
 import { CliUsageError, type ParsedCliCommand } from "../types.js";
+import { parseAblateCommandArgs } from "./ablate.js";
 import { parseAuditCommandArgs } from "./audit.js";
 import { parseBrowseCommandArgs } from "./browse.js";
 import { parseBundledCommandArgs } from "./bundled.js";
@@ -81,6 +82,14 @@ const COMMAND_HELP: Record<CliCommandName, CommandHelp> = {
     usage: "calibrate <feedback.json> [--bootstrap <n>] [--seed <n>] [--json]",
     notes: [
       "calibrate compares human_passed labels in feedback.json against judge verdicts and reports TPR, TNR, Cohen's kappa, disagreements, the Rogan-Gladen error-corrected pass rate, and a seeded bootstrap 95% CI.",
+    ],
+  },
+  ablate: {
+    usage:
+      "ablate <skill-dir> --config <ablation.json> [--case <id>]... [--runtime pi-sdk|codex|claude-code|cursor-agent|copilot|replay] [--replay-fixture <path>] [--model <provider/model[:thinking]>] [--judge-model <provider/model[:thinking]>] [--agent-dir <path>] [--output-dir <path>] [--sandbox none|just-bash] [--trials <n>] [--concurrency <n>] [--case-timeout <seconds>] [--json]",
+    notes: [
+      "ablate runs isolated file-set conditions declared in <ablation.json>, locks preregistration.json before running, scores pass rate, cost and latency with uncertainty across trials, detects ceiling suites, and writes ablation.json.",
+      MODEL_NOTE,
     ],
   },
   improve: {
@@ -203,6 +212,8 @@ export function parseCliArgs(argv: string[]): ParsedCliInvocation {
       return { command: "review", ...parseReviewCommandArgs(rest) };
     case "calibrate":
       return { command: "calibrate", ...parseCalibrateCommandArgs(rest) };
+    case "ablate":
+      return { command: "ablate", ...parseAblateCommandArgs(rest) };
     case "improve":
       return { command: "improve", ...parseImproveCommandArgs(rest) };
     case "create":

@@ -35,6 +35,8 @@ export interface EvalRunOptions {
   runId?: string;
   iteration?: string;
   compare?: boolean;
+  /** Attach the target skill in single-variant runs (default true). */
+  attachSkill?: boolean;
   extraSkillPaths?: string[];
   contextMode?: EvalContextMode;
   sandbox?: SandboxMode;

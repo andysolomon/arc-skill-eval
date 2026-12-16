@@ -39,6 +39,7 @@
 | `emit` | `fromPath`, `outPath`, `skillName`, `caseCount`, `bytes`, `check`, `changed`, `wrote` |
 | `review` | `runDir`, `reviewPath`, `feedbackPath`, `compare`, `caseCount` |
 | `calibrate` | `feedbackPath`, `totalAssertions`, `labeledCount`, `unlabeledCount`, `confusion`, `tpr`, `tnr`, `agreement`, `kappa`, `observedPassRate`, `correctedPassRate`, `correctedPassRateCi`, `disagreements[]`, `warnings[]` |
+| `ablate` | `run_id`, `skill_name`, `skill_dir`, `output_dir`, `preregistrationPath`, `reportPath`, `baseline`, `trials`, `prune_rule`, `conditions[]`, `ceiling` |
 | `improve` | `feedbackPath`, `runDir`, `evalsJsonPath`, `dryRun`, `applied`, `suggestions[]`, `updatedEvals?` |
 | `audit` | `input`, `skills[]` (each with its findings), `summary` (`skillCount`, `findingCount`, `highCount`, `warnCount`, `infoCount`), `outputPath?` |
 | `optimize-description` | `mode` (`generate-only`, `score`, `optimize`) plus that mode's report |
