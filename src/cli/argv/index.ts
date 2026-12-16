@@ -1,5 +1,6 @@
 import { CliUsageError, type ParsedCliCommand } from "../types.js";
 import { parseAuditCommandArgs } from "./audit.js";
+import { parseValidateCommandArgs } from "./validate.js";
 import { parseBrowseCommandArgs } from "./browse.js";
 import { parseBundledCommandArgs } from "./bundled.js";
 import { parseCreateCommandArgs } from "./create.js";
@@ -98,6 +99,14 @@ const COMMAND_HELP: Record<CliCommandName, CommandHelp> = {
       "--no-baseline hides the without_skill comparison rows in the detail pane.",
       SKILL_DIR_OR_REPO_NOTE,
       TTY_NOTE,
+    ],
+  },
+  validate: {
+    usage: "validate [<path>] [--json]",
+    notes: [
+      "validate loads every evals.json under <path> (default: the current directory) with the same loader run uses. It does not call a model.",
+      "Directories named node_modules, .git, and evals-runs are skipped.",
+      "validate exits 1 when any suite is invalid. With --json that is a verdict: the report is printed and there is no error object. A missing path is a command error.",
     ],
   },
   audit: {
@@ -201,6 +210,8 @@ export function parseCliArgs(argv: string[]): ParsedCliInvocation {
       return { command: "browse", ...parseBrowseCommandArgs(rest) };
     case "audit":
       return { command: "audit", ...parseAuditCommandArgs(rest) };
+    case "validate":
+      return { command: "validate", ...parseValidateCommandArgs(rest) };
     case "optimize-description":
       return { command: "optimize-description", ...parseOptimizeDescriptionCommandArgs(rest) };
     case "package":
@@ -211,6 +222,10 @@ export function parseCliArgs(argv: string[]): ParsedCliInvocation {
       return { command: "emit", ...parseEmitCommandArgs(rest) };
     case "install-skills":
       return { command: "install-skills", ...parseInstallSkillsCommandArgs(rest) };
+    default: {
+      const _exhaustive: never = commandName;
+      throw unknownCommand(_exhaustive);
+    }
   }
 }
 

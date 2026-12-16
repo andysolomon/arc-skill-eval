@@ -3,7 +3,7 @@ title: CLI reference
 description: Every arc-skill-eval command and flag, with model pinning, runtimes, compare mode, JSON output, and exit codes.
 ---
 
-`arc-skill-eval` has twelve commands:
+`arc-skill-eval` has thirteen commands:
 
 - `create` writes a starter or model-guided `evals/evals.json`.
 - `run` executes a suite, grades it, and writes artifacts.
@@ -11,6 +11,7 @@ description: Every arc-skill-eval command and flag, with model pinning, runtimes
 - `review` turns a run into a static report and a `feedback.json` file.
 - `improve` proposes suite changes from `feedback.json`.
 - `browse` opens a terminal run browser.
+- `validate` loads every `evals.json` under a path with the runner's loader and exits 1 when a suite is invalid. It does not call a model.
 - `audit` runs deterministic skill-quality checks.
 - `optimize-description` tests and tunes the `SKILL.md` description for routing.
 - `package` bundles a validated skill into a `.skill.tgz` file.
@@ -235,6 +236,25 @@ Options:
 On terminals with fewer colors, the browser drops from truecolor to 16-color ANSI. Without a UTF-8 locale, it draws boxes and bars in ASCII. To force these fallbacks, set `NO_COLOR` or `FORCE_COLOR=0` for no color, or `ARC_TUI_ASCII=1` for ASCII glyphs. A re-run happens inside the browser's own process, so it needs no `arc-skill-eval` on `PATH`.
 
 See [Browse (TUI)](/arc-skill-eval/browse/) for every panel and keybinding.
+
+### `validate [<path>]`
+
+Load every `evals.json` under `<path>` (the current directory when `<path>` is omitted) with the same loader `run` uses. `validate` does not call a model and does not grade a workspace. It only answers whether each file is a suite the runner can load.
+
+An unknown assertion `kind` or `method` (for example `kind: "judge"` or `kind: "regex"`) makes that suite invalid. The report names the file, the eval id, the assertion id, and the loader's reason.
+
+`validate` exits `0` when every suite loads, including when the tree has no `evals.json` files. It exits `1` when any suite is invalid. With `--json` that exit is a verdict: stdout is the report and has no `error` object. A missing path is a command error.
+
+Directories named `node_modules`, `.git`, and `evals-runs` are skipped.
+
+```bash
+arc-skill-eval validate .
+arc-skill-eval validate ./skills --json
+```
+
+Options:
+
+- `--json`: print one JSON report. See [the JSON contract](https://github.com/andysolomon/arc-skill-eval/blob/main/docs/cli-json-contract.md).
 
 ### `audit <skill-dir-or-repo>`
 

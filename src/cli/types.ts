@@ -97,6 +97,12 @@ export interface AuditCliOptions {
   output?: string;
 }
 
+export interface ValidateCliOptions {
+  /** Directory or file to scan. Defaults to the current working directory. */
+  input: string;
+  json?: boolean;
+}
+
 export interface PackageCliOptions {
   /** Print a machine-readable JSON result on stdout (see docs/cli-json-contract.md). */
   json?: boolean;
@@ -151,6 +157,7 @@ export type ParsedCliCommand =
   | ({ command: "create" } & CreateCliOptions)
   | ({ command: "browse" } & BrowseCliOptions)
   | ({ command: "audit" } & AuditCliOptions)
+  | ({ command: "validate" } & ValidateCliOptions)
   | ({ command: "optimize-description" } & OptimizeDescriptionCliOptions)
   | ({ command: "package" } & PackageCliOptions)
   | ({ command: "bundled" } & BundledCliOptions)

@@ -76,6 +76,7 @@ Each case runs in a temporary workspace. Scripts check the `file-exists`, `file-
 | `review <run-dir>` | Writes `review.html` and `feedback.json` for a run. |
 | `improve --from-feedback <file>` | Proposes suite changes from your review notes. |
 | `browse [<skill-dir-or-repo>]` | Opens the terminal run browser. |
+| `validate [<path>]` | Loads every `evals.json` under a path with the same loader `run` uses. It does not call a model. Exits 1 when a suite is invalid. |
 | `audit <skill-dir-or-repo>` | Checks skill files and the suite without calling a model: assertions that cannot fail, and a skill that changed since its suite last passed. |
 | `optimize-description <skill-dir>` | Tests and rewrites the skill's trigger description. |
 | `emit <skill-dir>` | Compiles a TypeScript suite to `evals/evals.json`. |
@@ -85,6 +86,27 @@ Each case runs in a temporary workspace. Scripts check the `file-exists`, `file-
 | `bundled [<skill-name>]` | Prints the paths of the skills shipped in the package. |
 
 `arc-skill-eval --help` lists every flag. The [CLI reference](https://andysolomon.github.io/arc-skill-eval/cli-reference/) explains them.
+
+## Check suites in CI
+
+`validate` is the check to run before a model does. It walks a tree (the current directory by default), loads each `evals.json` with the runner's loader, and exits 1 when any suite is invalid. The report names the file, the eval id, the assertion id, and the reason, including an unknown assertion `kind` or `method`.
+
+```yaml
+name: skill-evals
+on: [pull_request]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --global arc-skill-eval
+      - run: arc-skill-eval validate . --json
+```
+
+`--json` prints one object with `schemaVersion`, `summary.invalidCount`, and `suites[]`. An invalid suite is a verdict: exit 1, and the object has no `error` field. A missing path is a command error. Directories named `node_modules`, `.git`, and `evals-runs` are skipped.
 
 ## What a run writes
 

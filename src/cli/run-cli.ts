@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { auditCommand, renderAuditMarkdown } from "./audit-command.js";
+import { renderValidateText, validateCommand } from "./validate-command.js";
 import { bundledCommand } from "./bundled-command.js";
 import { browseCommand } from "./browse-command.js";
 import { createCommand, type CreateCommandResult } from "./create-command.js";
@@ -355,6 +356,12 @@ export async function runCli(argv: string[]): Promise<CliInvocationResult> {
           stderr: "",
         };
       }
+      case "validate": {
+        const result = await validateCommand({ input: parsed.input });
+        const exitCode = result.summary.invalidCount > 0 ? 1 : 0;
+        if (parsed.json) return jsonResult(result, exitCode);
+        return { exitCode, stdout: renderValidateText(result), stderr: "" };
+      }
       case "audit": {
         const result = await auditCommand({ input: parsed.input, json: parsed.json, output: parsed.output });
         if (parsed.json) return jsonResult(result);
@@ -487,6 +494,10 @@ export async function runCli(argv: string[]): Promise<CliInvocationResult> {
           stdout: `${result.entries.map((entry) => entry.path).join("\n")}\n`,
           stderr: "",
         };
+      }
+      default: {
+        const _exhaustive: never = parsed;
+        throw new CliCommandError(`Unhandled command: ${JSON.stringify(_exhaustive)}`);
       }
     }
   } catch (error) {

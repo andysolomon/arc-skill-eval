@@ -26,7 +26,7 @@
 | Exit | stdout has `error`? | Meaning |
 |---|---|---|
 | 0 | no | Success. For `run`, every hard assertion passed in every trial. |
-| 1 | no | A verdict, not a crash: `run` had a failing case or hard assertion (or a soft miss with `--strict`, or a failed trial with `--trials`), or `emit --check` found drift. |
+| 1 | no | A verdict, not a crash: `run` had a failing case or hard assertion (or a soft miss with `--strict`, or a failed trial with `--trials`), `emit --check` found drift, or `validate` found an invalid suite. |
 | 1 | yes | The command did not complete. See `error.kind`. |
 | 130 | yes | `run` was cancelled with Ctrl-C (`error.kind` is `cancelled`). |
 
@@ -40,6 +40,7 @@
 | `review` | `runDir`, `reviewPath`, `feedbackPath`, `compare`, `caseCount` |
 | `improve` | `feedbackPath`, `runDir`, `evalsJsonPath`, `dryRun`, `applied`, `suggestions[]`, `updatedEvals?` |
 | `audit` | `input`, `skills[]` (each with its findings), `summary` (`skillCount`, `findingCount`, `highCount`, `warnCount`, `infoCount`), `outputPath?` |
+| `validate` | `input`, `summary` (`suiteCount`, `okCount`, `invalidCount`), `suites[]` (`file`, `status` of `ok` or `invalid`, `skillName?`, `caseCount?`, `issues?`). Each issue has `message`, and `evalId` / `assertionId` when the loader path names a case or assertion. |
 | `optimize-description` | `mode` (`generate-only`, `score`, `optimize`) plus that mode's report |
 | `package` | `skillDir`, `skillName`, `outputPath`, `fileCount`, `totalBytes`, `manifest` |
 | `init-runtime` | `targetDir`, `modelsPath`, `settingsPath`, `provider`, `model`, `overwritten` |
