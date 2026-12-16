@@ -16,6 +16,7 @@ import {
   type PlannedSkillRun,
   type SkillRunResult,
 } from "./types.js";
+import { computeSkillFileUsage } from "../skill-file-usage.js";
 import { writeSkillBenchmark, writeSkillTrials, type TrialOutcome } from "./aggregate.js";
 
 type CaseOutcome =
@@ -89,6 +90,14 @@ export async function executeEvalRun(plan: EvalRunPlan, options: EvalRunOptions)
       });
     }
 
+    if (result.cases.length > 0) {
+      result.skillFileUsage = await computeSkillFileUsage({
+        skillDir: planned.skill.skillDir,
+        skillName: result.skillName,
+        cases: result.cases,
+      });
+    }
+
     if (options.compare) {
       const { benchmarkPath, benchmark } = await writeSkillBenchmark({
         runId: plan.runId,
@@ -96,6 +105,7 @@ export async function executeEvalRun(plan: EvalRunPlan, options: EvalRunOptions)
         outputDir: planned.outputDir,
         cases: result.cases,
         errors: result.errors,
+        skillFiles: result.skillFileUsage,
       });
       result.benchmarkPath = benchmarkPath;
       result.benchmark = benchmark;

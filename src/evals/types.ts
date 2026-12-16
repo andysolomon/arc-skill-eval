@@ -249,6 +249,18 @@ export interface GradingJson {
 
 export type EvalRunVariant = "with_skill" | "without_skill";
 
+export interface SkillFileOpenStat {
+  path: string;
+  open_count: number;
+  case_ids: string[];
+}
+
+export interface SkillFileUsageReport {
+  available: string[];
+  opened: SkillFileOpenStat[];
+  never_opened: string[];
+}
+
 export interface BenchmarkJson {
   benchmark_version: "1";
   run_id: string;
@@ -257,6 +269,7 @@ export interface BenchmarkJson {
   summary: BenchmarkSummary;
   cases: BenchmarkCaseResult[];
   errors: BenchmarkCaseError[];
+  skill_files?: SkillFileUsageReport;
   metadata?: BenchmarkMetadata;
 }
 
@@ -274,6 +287,15 @@ export interface BenchmarkSummary {
   assertions_passing_in_both: number;
   /** Assertions compared across both variants. */
   assertions_compared: number;
+  with_skill_cost_usd?: number;
+  without_skill_cost_usd?: number;
+  cost_delta_usd?: number;
+  with_skill_duration_ms?: number;
+  without_skill_duration_ms?: number;
+  duration_delta_ms?: number;
+  with_skill_total_tokens?: number;
+  without_skill_total_tokens?: number;
+  tokens_delta?: number;
 }
 
 export interface BenchmarkVariantSummary {

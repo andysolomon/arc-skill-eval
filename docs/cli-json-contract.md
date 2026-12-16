@@ -51,7 +51,8 @@
 Notes on `run`:
 
 - `summary.selfJudgedCases` counts cases whose judge assertions were graded by the model that ran them. `selfJudgeModel` names it.
-- `skills[].benchmark.cases[].assertions[]` (with `--compare`) gives `index`, `text`, `with_skill`, `without_skill` and `discriminates` for each assertion. `benchmark.summary.assertions_passing_in_both` counts the ones that passed without the skill too.
+- `skills[].benchmark.cases[].assertions[]` (with `--compare`) gives `index`, `text`, `with_skill`, `without_skill` and `discriminates` for each assertion. `benchmark.summary.assertions_passing_in_both` counts the ones that passed without the skill too, and `benchmark.summary` also reports aggregated cost/duration/token deltas (`cost_delta_usd`, `duration_delta_ms`, `tokens_delta`).
+- `skills[].skillFileUsage` (also mirrored as `benchmark.skill_files`) reports `available`, `opened` (`path`, `open_count`, `case_ids`), and `never_opened` for files shipped in the skill directory.
 - `skills[].trials` (with `--trials <n>`, `n` above 1) is the content of `trials.json`: per case `errored_trials`, `failed_trials` and `assertions[]` (`passed_trials`, `graded_trials`, `flaky`), plus `delta` (`per_trial`, `median`, `min`, `max`, `spread`, `measurable`) with `--compare`. `skills[].cases[]` holds the first trial. `summary.failedTrials` counts trials with a hard failure or a crash.
 - `skills[].sync` (with `--stamp`) is `{ "stamped": true, "path" }` or `{ "stamped": false, "reason" }`.
 

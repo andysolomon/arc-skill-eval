@@ -7,7 +7,14 @@ import { releaseQuietly, runScopedHandoff } from "../effect/scope.js";
 import { runProcessPromise } from "../effect/process.js";
 import { buildRequestedContextManifest } from "../pi/sdk-context-resources.js";
 import { runtimeSkillToFiles } from "../pi/sdk-eval-case.js";
-import type { PiSdkExecutionCase, PiSessionTelemetryToolCall } from "../pi/types.js";
+import { summarizeExternalCalls, toSkillReadTelemetry } from "../pi/telemetry-helpers.js";
+import type {
+  PiSdkExecutionCase,
+  PiSessionTelemetryExternalCall,
+  PiSessionTelemetryFileTouch,
+  PiSessionTelemetrySkillRead,
+  PiSessionTelemetryToolCall,
+} from "../pi/types.js";
 import type { EvalTraceRuntime } from "../traces/types.js";
 import { assertCliHarnessSandboxSupported, buildCliHarnessFailureMessage, harnessUsageModel } from "./cli-harness.js";
 import { buildCliProcessForensics } from "./cli-redact.js";
@@ -194,15 +201,7 @@ function runCliHarnessCaseScoped(spec: CliHarnessSpec, options: RuntimeCaseOptio
         extraSkillPaths,
         contextMode: options.contextMode ?? "isolated",
       }),
-      telemetry: {
-        entries: [],
-        toolCalls: parsed.toolCalls,
-        toolResults: [],
-        skillReads: [],
-        bashCommands: [],
-        touchedFiles: [],
-        externalCalls: [],
-      },
+      telemetry: deriveCliHarnessTelemetry(workspaceRoot, parsed.toolCalls),
     };
     return result;
   });
@@ -222,4 +221,96 @@ function toCompatibilityExecutionCase(options: RuntimeCaseOptions): PiSdkExecuti
       fixture: undefined,
     },
   };
+}
+
+const SHELL_TOOLS = new Set(["bash", "shell", "command_execution", "run_terminal_cmd", "exec_command"]);
+const READ_TOOLS = new Set(["read", "read_file", "view", "cat", "open_file"]);
+const WRITE_TOOLS = new Set(["write", "write_file", "create", "create_file"]);
+const EDIT_TOOLS = new Set(["edit", "edit_file", "str_replace", "multiedit", "apply_patch"]);
+
+function deriveCliHarnessTelemetry(workspaceRoot: string, toolCalls: PiSessionTelemetryToolCall[]) {
+  const bashCommands: string[] = [];
+  const skillReads: PiSessionTelemetrySkillRead[] = [];
+  const touchedFiles: PiSessionTelemetryFileTouch[] = [];
+  const externalCalls: PiSessionTelemetryExternalCall[] = [];
+
+  for (const call of toolCalls) {
+    const name = call.toolName.toLowerCase();
+    const parsedInput = parseToolInputSummary(call.inputSummary);
+
+    if (SHELL_TOOLS.has(name)) {
+      const command = extractStringField(parsedInput, ["command", "cmd", "script"]) ??
+        (typeof parsedInput === "string" ? parsedInput : undefined);
+      if (command) {
+        bashCommands.push(command);
+        externalCalls.push(...summarizeExternalCalls(call.toolCallId, command));
+      }
+      continue;
+    }
+
+    if (READ_TOOLS.has(name)) {
+      const filePath = extractStringField(parsedInput, ["file_path", "path", "target_file", "filePath"]) ??
+        (typeof parsedInput === "string" ? parsedInput : undefined);
+      if (filePath) {
+        const skillRead = toSkillReadTelemetry(workspaceRoot, call.toolCallId, filePath);
+        if (skillRead) skillReads.push(skillRead);
+      }
+      continue;
+    }
+
+    if (WRITE_TOOLS.has(name) || EDIT_TOOLS.has(name)) {
+      const filePath = extractStringField(parsedInput, ["file_path", "path", "target_file", "filePath"]) ??
+        (typeof parsedInput === "string" ? parsedInput : undefined);
+      if (filePath) {
+        const toolName = WRITE_TOOLS.has(name) ? "write" : "edit";
+        touchedFiles.push({
+          toolCallId: call.toolCallId,
+          toolName,
+          path: filePath,
+          absolutePath: path.resolve(workspaceRoot, filePath),
+        });
+      }
+    }
+  }
+
+  return {
+    entries: [],
+    toolCalls,
+    toolResults: [],
+    skillReads,
+    bashCommands,
+    touchedFiles,
+    externalCalls,
+  };
+}
+
+function parseToolInputSummary(summary: string | undefined): Record<string, unknown> | string | undefined {
+  if (!summary) return undefined;
+  const trimmed = summary.trim();
+  if (trimmed.length === 0) return undefined;
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      // Fall through to raw string.
+    }
+  }
+  return trimmed;
+}
+
+function extractStringField(
+  input: Record<string, unknown> | string | undefined,
+  keys: string[],
+): string | undefined {
+  if (!input || typeof input === "string") return undefined;
+  for (const key of keys) {
+    const value = input[key];
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+  return undefined;
 }
