@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
 import type { ModelSelection } from "../contracts/types.js";
 import { piJudgeSessionRunner } from "../pi/session-adapter.js";
 import {
@@ -25,17 +28,29 @@ export interface JudgeRubric {
   scaleMax: number;
 }
 
+/** Scoped, condition-blinded run context passed to an LLM judge. */
+export interface LlmJudgeContext {
+  /** Original task prompt given to the agent. */
+  prompt?: string;
+  /** Bounded excerpts of workspace files written or edited during the run. */
+  workspaceFiles?: Array<{ path: string; content: string; truncated?: boolean }>;
+  /** Compact summary of tools and commands executed during the run. */
+  traceSummary?: string;
+}
+
 export interface LlmJudgeInput {
   /** Final assistant text from the run. The judge grades this against assertions. */
   assistantText: string;
-  /** Only the string assertions the judge must grade, in source order. */
+  /** Assertion prompt(s) the judge must grade, in source order (one per call by default). */
   assertions: string[];
   /**
-   * Sparse rubrics for scored assertions. Present only when the batch contains
-   * scored judges; absent for a purely binary batch (so existing judges that
-   * ignore it are unaffected).
+   * Sparse rubrics for scored assertions. Present only when the call contains
+   * scored judges; absent for binary calls (so existing judges that ignore it
+   * are unaffected).
    */
   rubrics?: JudgeRubric[];
+  /** Scoped task prompt, modified workspace files, and trace summary. */
+  context?: LlmJudgeContext;
 }
 
 export interface LlmJudgeOutput {
@@ -127,18 +142,23 @@ export async function gradeEvalCase(options: GradeEvalCaseOptions): Promise<Grad
 
   if (judgeAssertionSlots.length > 0) {
     const judge = options.judge ?? createDefaultLlmJudge({ model: resolvedJudgeModel, agentDir: options.agentDir });
-    const rubrics: JudgeRubric[] = judgeAssertionSlots
-      .map((slot, j) => (slot.scored ? { index: j, scaleMax: slot.scored.scaleMax } : null))
-      .filter((r): r is JudgeRubric => r !== null);
-    const judgeResults = await runJudgeSafely(judge, {
-      assistantText: options.assistantText,
-      assertions: judgeAssertionSlots.map((slot) => slot.text),
-      ...(rubrics.length > 0 ? { rubrics } : {}),
+    const context = await buildJudgeContext({
+      prompt: options.case.prompt,
+      workspaceDir: options.workspaceDir,
+      observations: options.observations,
     });
 
-    for (let j = 0; j < judgeAssertionSlots.length; j++) {
-      const slot = judgeAssertionSlots[j]!;
-      const judged = judgeResults[j] ?? { passed: false, evidence: JUDGE_MALFORMED_EVIDENCE };
+    for (const slot of judgeAssertionSlots) {
+      const rubrics: JudgeRubric[] | undefined = slot.scored
+        ? [{ index: 0, scaleMax: slot.scored.scaleMax }]
+        : undefined;
+      const judgeResults = await runJudgeSafely(judge, {
+        assistantText: options.assistantText,
+        assertions: [slot.text],
+        ...(rubrics ? { rubrics } : {}),
+        ...(context ? { context } : {}),
+      });
+      const judged = judgeResults[0] ?? { passed: false, evidence: JUDGE_MALFORMED_EVIDENCE };
       results[slot.index] = slot.scored
         ? scoredResult(slot.text, slot.assertion, slot.scored, judged)
         : { text: slot.text, passed: judged.passed, evidence: judged.evidence, assertion: slot.assertion };
@@ -319,15 +339,32 @@ export function buildJudgePrompt(input: LlmJudgeInput): string {
         ]
       : [];
 
+  const contextBlocks: string[] = [];
+  if (input.context?.prompt) {
+    contextBlocks.push("=== TASK PROMPT ===", input.context.prompt, "=== END TASK PROMPT ===", "");
+  }
+  const workspaceBlocks: string[] = [];
+  if (input.context?.workspaceFiles && input.context.workspaceFiles.length > 0) {
+    workspaceBlocks.push("", "=== WORKSPACE FILES MODIFIED ===");
+    for (const file of input.context.workspaceFiles) {
+      workspaceBlocks.push(`--- ${file.path}${file.truncated ? " (truncated)" : ""} ---`, file.content);
+    }
+    workspaceBlocks.push("=== END WORKSPACE FILES MODIFIED ===");
+  }
+  if (input.context?.traceSummary) {
+    workspaceBlocks.push("", "=== TRACE SUMMARY ===", input.context.traceSummary, "=== END TRACE SUMMARY ===");
+  }
+
   return [
     "You are an assertion grader for an agent-skill evaluation harness.",
     "",
-    "You will be given the final assistant text from a run plus a numbered list of assertions.",
-    "For each assertion, decide if it is satisfied by the assistant text.",
+    "You will be given the task prompt (when available), the final assistant text, any modified",
+    "workspace files, and the assertion(s) to check. Decide whether the run satisfies each assertion.",
     "",
     "Rules:",
-    "- Require CONCRETE evidence for PASS. Quote directly from the assistant text or cite a",
-    "  specific file reference in the text. Never pass on vibes, inference, or benefit of the doubt.",
+    "- Require CONCRETE evidence for PASS. Quote directly from the assistant text or modified",
+    "  workspace files, or cite a specific observed action. Never pass on vibes, inference, or",
+    "  benefit of the doubt.",
     "- If evidence is missing, weak, or ambiguous, mark the assertion as FAILED.",
     "- Evidence must be a short, literal string: either a quoted excerpt (<= 120 chars) or a brief",
     '  factual note like "No mention of .releaserc.json in the output."',
@@ -340,9 +377,11 @@ export function buildJudgePrompt(input: LlmJudgeInput): string {
     `The results array must have exactly ${input.assertions.length} entries, in the same order`,
     "as the numbered assertions below.",
     "",
+    ...contextBlocks,
     "=== ASSISTANT TEXT ===",
     input.assistantText,
     "=== END ASSISTANT TEXT ===",
+    ...workspaceBlocks,
     "",
     "=== ASSERTIONS ===",
     assertionList,
@@ -449,4 +488,86 @@ function extractJsonBlob(raw: string): string | null {
   }
 
   return null;
+}
+
+const MAX_JUDGE_FILES = 6;
+const MAX_JUDGE_FILE_CHARS = 4_000;
+const MAX_JUDGE_TOTAL_FILE_CHARS = 12_000;
+
+async function buildJudgeContext(options: {
+  prompt?: string;
+  workspaceDir: string;
+  observations?: EvalTraceObservations;
+}): Promise<LlmJudgeContext | undefined> {
+  const context: LlmJudgeContext = {};
+
+  if (typeof options.prompt === "string" && options.prompt.trim().length > 0) {
+    context.prompt = options.prompt;
+  }
+
+  const workspaceFiles = await collectModifiedWorkspaceFiles(options.workspaceDir, options.observations);
+  if (workspaceFiles.length > 0) {
+    context.workspaceFiles = workspaceFiles;
+  }
+
+  const traceSummary = summarizeTraceForJudge(options.observations);
+  if (traceSummary) {
+    context.traceSummary = traceSummary;
+  }
+
+  return Object.keys(context).length > 0 ? context : undefined;
+}
+
+async function collectModifiedWorkspaceFiles(
+  workspaceDir: string,
+  observations?: EvalTraceObservations,
+): Promise<Array<{ path: string; content: string; truncated?: boolean }>> {
+  if (!observations) return [];
+  const candidates = Array.from(new Set([...observations.writtenFiles, ...observations.editedFiles]));
+  if (candidates.length === 0) return [];
+
+  const root = path.resolve(workspaceDir);
+  const collected: Array<{ path: string; content: string; truncated?: boolean }> = [];
+  let budget = MAX_JUDGE_TOTAL_FILE_CHARS;
+
+  for (const relPath of candidates) {
+    if (collected.length >= MAX_JUDGE_FILES || budget <= 0) break;
+    if (!relPath || path.isAbsolute(relPath)) continue;
+    const resolved = path.resolve(root, relPath);
+    const relative = path.relative(root, resolved);
+    if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) continue;
+
+    let raw: string;
+    try {
+      raw = await readFile(resolved, "utf8");
+    } catch {
+      continue;
+    }
+
+    const limit = Math.min(MAX_JUDGE_FILE_CHARS, budget);
+    const truncated = raw.length > limit;
+    const content = truncated ? raw.slice(0, limit) : raw;
+    budget -= content.length;
+    collected.push({
+      path: relative.split(path.sep).join("/"),
+      content,
+      ...(truncated ? { truncated: true } : {}),
+    });
+  }
+
+  return collected;
+}
+
+function summarizeTraceForJudge(observations?: EvalTraceObservations): string | undefined {
+  if (!observations) return undefined;
+  const parts: string[] = [];
+  if (observations.toolCalls.length > 0) {
+    const names = observations.toolCalls.slice(0, 20).map((call) => call.toolName);
+    parts.push(`Tools called (${observations.toolCalls.length}): ${names.join(", ")}`);
+  }
+  if (observations.bashCommands.length > 0) {
+    const commands = observations.bashCommands.slice(0, 10).map((cmd) => cmd.slice(0, 120));
+    parts.push(`Commands run (${observations.bashCommands.length}): ${commands.join(" | ")}`);
+  }
+  return parts.length > 0 ? parts.join("\n") : undefined;
 }
