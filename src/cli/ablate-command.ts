@@ -40,6 +40,9 @@ export interface AblateCommandOptions {
   agentDir?: string;
   runtime?: AgentRuntime;
   sandbox?: SandboxMode;
+  forceSandbox?: boolean;
+  keepWorkspace?: boolean;
+  warn?: (message: string) => void;
   trials?: number;
   concurrency?: number;
   caseTimeoutMs?: number;
@@ -213,6 +216,9 @@ export async function ablateCommand(options: AblateCommandOptions): Promise<Abla
         agentDir: options.agentDir,
         runtime: options.runtime,
         sandbox: options.sandbox,
+        forceSandbox: options.forceSandbox,
+        keepWorkspace: options.keepWorkspace,
+        warn: options.warn,
         compare: false,
         attachSkill: resolved.condition.mode !== "none",
         trials,

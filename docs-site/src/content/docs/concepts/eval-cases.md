@@ -55,10 +55,12 @@ type WorkspaceSetup =
 
 The older `files: ["..."]` shorthand still works and becomes a `seeded` setup with `mountMode: "preserve-path"`, so each file keeps its `files/...` path inside the workspace. Prefer `setup` for new cases. It states where files land and supports all three kinds.
 
+Each case, and each trial of a case, gets a new private temp directory. The workspace inside it is named `project-*`. Files a fixture creates next to that workspace, such as a bare git remote, live in the same private directory. The run deletes the directory when the case finishes. A later case does not see it. [`--keep-workspace`](/arc-skill-eval/cli-reference/#--keep-workspace) leaves it in place.
+
 ## Sandbox
 
-- **`sandbox`** — `"none"` *(default)* runs the case with the host shell and real filesystem; `"just-bash"` runs it inside an in-process [`just-bash`](https://www.npmjs.com/package/just-bash) virtual shell rooted at the case workspace. The `read`, `write`, and `edit` tools share that filesystem, so absolute paths such as `/tmp/x` stay inside the workspace. Skills in context are readable but not writable. There's no host shell, the repo tree is untouched, and generated files are still captured under `outputs/`. The [`--sandbox`](/arc-skill-eval/cli-reference/#--sandbox-nonejust-bash) CLI flag overrides this per run.
-- **`sandboxMocks`** — deterministic stand-ins for external commands under the `just-bash` sandbox. `npm`/`npx`/`git` default to no-op success; override any command with specific output and file effects:
+- **`sandbox`** — `"none"` runs the case with the host shell and real filesystem; `"just-bash"` runs it inside an in-process [`just-bash`](https://www.npmjs.com/package/just-bash) virtual shell rooted at the case workspace. The `read`, `write`, and `edit` tools share that filesystem, so absolute paths such as `/tmp/x` stay inside the workspace. Skills in context are readable but not writable. There's no host shell, the repo tree is untouched, and generated files are still captured under `outputs/`. When the field is omitted, [`--sandbox`](/arc-skill-eval/cli-reference/#--sandbox-nonejust-bash) supplies the default (`none`). A declared value is always used. [`--force-sandbox`](/arc-skill-eval/cli-reference/#--force-sandbox) is the override, and it prints a warning.
+- **`sandboxMocks`** — deterministic stand-ins for external commands under the `just-bash` sandbox. Declaring mocks without `sandbox` selects `just-bash`, so a run-level `--sandbox none` does not drop them. `npm`/`npx`/`git` default to no-op success; override any command with specific output and file effects:
 
 ```json
 {

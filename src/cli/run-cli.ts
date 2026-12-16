@@ -251,6 +251,7 @@ export async function runCli(argv: string[]): Promise<CliInvocationResult> {
       }
       case "ablate": {
         const cancellation = installRunCancellation();
+        const warnings: string[] = [];
         try {
           try {
             await assertRuntimeReady(parsed.runtime, process.env);
@@ -278,16 +279,20 @@ export async function runCli(argv: string[]): Promise<CliInvocationResult> {
             agentDir: parsed.agentDir,
             runtime,
             sandbox: parsed.sandbox,
+            forceSandbox: parsed.forceSandbox,
+            keepWorkspace: parsed.keepWorkspace,
+            warn: (message) => warnings.push(message),
             trials: parsed.trials,
             concurrency: parsed.concurrency,
             caseTimeoutMs: parsed.caseTimeoutMs,
             signal: cancellation.signal,
           });
-          if (parsed.json) return jsonResult(result);
+          const warningText = warnings.map((warning) => `${warning}\n`).join("");
+          if (parsed.json) return { ...jsonResult(result), stderr: warningText };
           return {
             exitCode: 0,
             stdout: renderAblateReport(result),
-            stderr: "",
+            stderr: warningText,
           };
         } catch (error) {
           if (error instanceof EvalRunCancelledError) {
@@ -380,6 +385,9 @@ export async function runCli(argv: string[]): Promise<CliInvocationResult> {
             extraSkillPaths: parsed.extraSkillPaths,
             contextMode: parsed.contextMode,
             sandbox: parsed.sandbox,
+            forceSandbox: parsed.forceSandbox,
+            keepWorkspace: parsed.keepWorkspace,
+            warn: (message) => warnings.push(message),
             observabilitySinks,
             model: parsed.model,
             judgeModel: parsed.judgeModel,

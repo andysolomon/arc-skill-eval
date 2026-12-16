@@ -34,6 +34,8 @@ arc-skill-eval run <skill-dir-or-repo>
                    [--extra-skill <path>]...
                    [--context-mode isolated|ambient]
                    [--sandbox none|just-bash]
+                   [--force-sandbox]
+                   [--keep-workspace]
                    [--case-timeout <seconds>]
                    [--concurrency <n>]
                    [--trials <n>]
@@ -541,18 +543,30 @@ arc-skill-eval run ./skills/arc-conventional-commits \
 
 ### `--sandbox none|just-bash`
 
-- `none` *(default)*: each case runs in a temporary workspace with the host shell and the real filesystem.
+- `none` *(default)*: each case runs in a private temporary workspace with the host shell and the real filesystem.
 - `just-bash`: the agent's `bash`, `read`, `write`, and `edit` tools go through one in-process [`just-bash`](https://www.npmjs.com/package/just-bash) virtual filesystem rooted at the case workspace. Commands never reach the host shell. `/` is the workspace, so an absolute path such as `/tmp/out.html` lands at `<workspace>/tmp/out.html`. The workspace is also visible at its real path, where the shell starts. Skills in context can be read at their real paths but not changed. Nothing else on the host is visible, and the repository's working tree is never touched. The run still captures generated files under `outputs/`. `npm`, `npx`, and `git` are mocks that succeed and do nothing by default.
 
-This flag overrides each case's own `sandbox` field. You set per-case `sandbox` values and `sandboxMocks` (specific stdout, exit codes, and file effects) in `evals.json`. See [Eval cases](/arc-skill-eval/concepts/eval-cases/).
+This flag is the sandbox for cases that do not declare one. A case's own `sandbox` and `sandboxMocks` are always used. A case that declares `sandboxMocks` and omits `sandbox` runs in `just-bash`, so those mocks are not dropped. See [Eval cases](/arc-skill-eval/concepts/eval-cases/).
 
 ```bash
 arc-skill-eval run . --sandbox just-bash
 ```
 
+### `--force-sandbox`
+
+Replace every case sandbox with the `--sandbox` value. This requires `--sandbox`. The run prints a warning. Command mocks do not run when the forced sandbox is not `just-bash`, so those commands hit the host. Use it only when you mean to ignore the suite's sandbox.
+
+```bash
+arc-skill-eval run . --sandbox none --force-sandbox
+```
+
+### `--keep-workspace`
+
+Leave each case's private temp directory on disk after the run, including files created next to the workspace (for example a bare git remote). The default deletes that directory when the case finishes, and a later case does not see it. The path is printed on stderr.
+
 ### `--case-timeout <seconds>`
 
-Stop a case's agent after this many seconds and record the case as an error: "Case `<id>` timed out after `<n>`s; the agent was stopped." The limit covers the agent run, not grading. A command-line runtime gets SIGTERM, then SIGKILL 5 seconds later. For `pi-sdk`, the run aborts the session's prompt. Either way, the run removes the staged skills and the case's temporary workspace. There is no limit by default.
+Stop a case's agent after this many seconds and record the case as an error: "Case `<id>` timed out after `<n>`s; the agent was stopped." The limit covers the agent run, not grading. A command-line runtime gets SIGTERM, then SIGKILL 5 seconds later. For `pi-sdk`, the run aborts the session's prompt. Either way, the run removes the staged skills and, unless `--keep-workspace` is set, the case's private temp directory. There is no limit by default.
 
 ```bash
 arc-skill-eval run . --runtime claude-code --case-timeout 600

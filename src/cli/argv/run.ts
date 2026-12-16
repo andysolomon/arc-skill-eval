@@ -18,6 +18,8 @@ export function parseRunCommandArgs(args: string[]) {
   const extraSkillPaths: string[] = [];
   let contextMode: "isolated" | "ambient" | undefined;
   let sandbox: SandboxMode | undefined;
+  let forceSandbox = false;
+  let keepWorkspace = false;
   let model: ModelSelection | undefined;
   let judgeModel: ModelSelection | undefined;
   let runtime: string | undefined;
@@ -125,6 +127,16 @@ export function parseRunCommandArgs(args: string[]) {
       continue;
     }
 
+    if (arg === "--force-sandbox") {
+      forceSandbox = true;
+      continue;
+    }
+
+    if (arg === "--keep-workspace") {
+      keepWorkspace = true;
+      continue;
+    }
+
     if (arg === "--iteration" || arg.startsWith("--iteration=")) {
       const parsed = readFlagValue(arg, args[index + 1]);
       iteration = parsed.value;
@@ -207,6 +219,10 @@ export function parseRunCommandArgs(args: string[]) {
     throw new CliUsageError("--replay-fixture can only be used with --runtime replay.");
   }
 
+  if (forceSandbox && sandbox === undefined) {
+    throw new CliUsageError("--force-sandbox requires --sandbox <none|just-bash>.");
+  }
+
   return {
     input,
     skillNames,
@@ -217,6 +233,8 @@ export function parseRunCommandArgs(args: string[]) {
     extraSkillPaths,
     contextMode,
     sandbox,
+    forceSandbox,
+    keepWorkspace,
     model,
     judgeModel,
     runtime,

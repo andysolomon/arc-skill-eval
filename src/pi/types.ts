@@ -259,6 +259,11 @@ export interface PiSdkSessionArtifact {
   sessionId: string;
   sessionFile: string | undefined;
   assistantText: string;
+  /**
+   * Every assistant text block, including commentary between tool calls.
+   * Absent when the runtime only captured {@link assistantText}.
+   */
+  transcript?: string;
   messages: unknown[];
   events: unknown[];
   /** True when raw event capture hit its size budget and dropped later events. */

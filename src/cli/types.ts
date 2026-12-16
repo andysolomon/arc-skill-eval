@@ -19,6 +19,10 @@ export interface RunEvalsCliOptions extends CommandSelectionOptions {
   extraSkillPaths?: string[];
   contextMode?: "isolated" | "ambient";
   sandbox?: SandboxMode;
+  /** `--force-sandbox`: replace each case sandbox with {@link sandbox}. Requires `--sandbox`. */
+  forceSandbox?: boolean;
+  /** `--keep-workspace`: leave case temp directories on disk after the run. */
+  keepWorkspace?: boolean;
   model?: ModelSelection;
   judgeModel?: ModelSelection;
   /** Harness runtime id (default pi-sdk). */
@@ -55,6 +59,10 @@ export interface AblateCliOptions {
   runtime?: string;
   replayFixture?: string;
   sandbox?: SandboxMode;
+  /** `--force-sandbox`: replace each case sandbox with {@link sandbox}. Requires `--sandbox`. */
+  forceSandbox?: boolean;
+  /** `--keep-workspace`: leave case temp directories on disk after the run. */
+  keepWorkspace?: boolean;
   trials?: number;
   concurrency?: number;
   caseTimeoutMs?: number;

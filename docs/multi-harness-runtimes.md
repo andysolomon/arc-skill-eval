@@ -85,7 +85,7 @@ arc-skill-eval run ./skills/hello-world --runtime copilot
 
 ## Harness limitations
 
-- `--sandbox just-bash` is supported only for `--runtime pi-sdk`. CLI harnesses reject other `--sandbox` values before spawn.
+- `--sandbox just-bash` is supported only for `--runtime pi-sdk`. It is the sandbox for cases that do not declare one; it does not override a case's `sandbox` or `sandboxMocks`. `--force-sandbox` is the override and prints a warning. CLI harnesses reject a resolved sandbox other than `none` before spawn.
 - Harness process stderr is redacted/truncated in trace forensics; raw stderr is not written to `evals-runs/`.
 - A non-zero harness CLI exit code fails the eval case even when partial assistant text was parsed from stdout.
 - Workspace copies into `outputs/` exclude harness skill staging trees (`.agents/skills`, `.claude/skills`, `.cursor/skills`, `.github/skills`).

@@ -39,8 +39,13 @@ export interface LlmJudgeContext {
 }
 
 export interface LlmJudgeInput {
-  /** Final assistant text from the run. The judge grades this against assertions. */
+  /**
+   * Assistant text the judge grades. The final reply, unless {@link textKind}
+   * is `"transcript"`.
+   */
   assistantText: string;
+  /** `"transcript"` grades every assistant message, including commentary between tool calls. */
+  textKind?: "reply" | "transcript";
   /** Assertion prompt(s) the judge must grade, in source order (one per call by default). */
   assertions: string[];
   /**
@@ -69,8 +74,14 @@ export interface GradeEvalCaseOptions {
   case: EvalCase;
   /** Workspace where the run produced files — used by script assertions. */
   workspaceDir: string;
-  /** Final assistant text from the run — default target for `regex-match`. */
+  /** Final assistant message. Default target for output and `regex-match` assertions. */
   assistantText: string;
+  /**
+   * Every assistant text block, including commentary between tool calls.
+   * Assertions with `target: "transcript"` grade this. Defaults to
+   * {@link assistantText} when the runtime did not record a separate transcript.
+   */
+  transcript?: string;
   /**
    * Captured run trace (tool calls, skill reads, commands, touched files,
    * external calls). Required for behavior/safety assertions; when omitted,
@@ -102,6 +113,40 @@ export const DEFAULT_JUDGE_MODEL: ModelSelection = {
 
 const JUDGE_MALFORMED_EVIDENCE = "Judge returned unparseable output";
 
+function gradedAssistantText(assertion: EvalAssertion, reply: string, transcript: string): string {
+  return assertionGradesTranscript(assertion) ? transcript : reply;
+}
+
+function assertionGradesTranscript(assertion: EvalAssertion): boolean {
+  if (typeof assertion === "string") return false;
+  if ("kind" in assertion) {
+    switch (assertion.kind) {
+      case "output":
+        return assertion.target === "transcript";
+      case "workspace":
+      case "behavior":
+      case "safety":
+        return false;
+      default: {
+        const unreachable: never = assertion;
+        return unreachable;
+      }
+    }
+  }
+  switch (assertion.type) {
+    case "regex-match":
+      return assertion.target === "transcript";
+    case "file-exists":
+    case "file-absent":
+    case "json-valid":
+      return false;
+    default: {
+      const unreachable: never = assertion;
+      return unreachable;
+    }
+  }
+}
+
 /**
  * Grade a single eval case's assertions. Returns a `GradingJson` suitable
  * for writing to disk. Never throws — assertion-level failures become
@@ -110,6 +155,7 @@ const JUDGE_MALFORMED_EVIDENCE = "Judge returned unparseable output";
 export async function gradeEvalCase(options: GradeEvalCaseOptions): Promise<GradingJson> {
   const assertions = options.case.assertions ?? [];
   const caseId = toCaseId(options.case.id);
+  const transcript = options.transcript ?? options.assistantText;
 
   const results: (AssertionResult | undefined)[] = new Array(assertions.length);
   const judgeAssertionSlots: Array<{
@@ -132,7 +178,7 @@ export async function gradeEvalCase(options: GradeEvalCaseOptions): Promise<Grad
       results[i] = await gradeDeterministicAssertion(
         assertion as DeterministicAssertion,
         options.workspaceDir,
-        options.assistantText,
+        gradedAssistantText(assertion, options.assistantText, transcript),
         options.observations,
       );
     }
@@ -152,8 +198,10 @@ export async function gradeEvalCase(options: GradeEvalCaseOptions): Promise<Grad
       const rubrics: JudgeRubric[] | undefined = slot.scored
         ? [{ index: 0, scaleMax: slot.scored.scaleMax }]
         : undefined;
+      const textKind = assertionGradesTranscript(slot.assertion) ? "transcript" : "reply";
       const judgeResults = await runJudgeSafely(judge, {
-        assistantText: options.assistantText,
+        assistantText: textKind === "transcript" ? transcript : options.assistantText,
+        ...(textKind === "transcript" ? { textKind } : {}),
         assertions: [slot.text],
         ...(rubrics ? { rubrics } : {}),
         ...(context ? { context } : {}),
@@ -318,6 +366,11 @@ export function createDefaultLlmJudge(options: { model: ModelSelection; agentDir
  * an opinion. Output must be a JSON array in assertion order.
  */
 export function buildJudgePrompt(input: LlmJudgeInput): string {
+  const gradingTranscript = input.textKind === "transcript";
+  const textLabel = gradingTranscript
+    ? "full assistant transcript, including commentary between tool calls"
+    : "final assistant text";
+  const textHeading = gradingTranscript ? "ASSISTANT TRANSCRIPT" : "ASSISTANT TEXT";
   const scaleByIndex = new Map((input.rubrics ?? []).map((r) => [r.index, r.scaleMax]));
   const assertionList = input.assertions
     .map((assertion, i) => {
@@ -358,7 +411,7 @@ export function buildJudgePrompt(input: LlmJudgeInput): string {
   return [
     "You are an assertion grader for an agent-skill evaluation harness.",
     "",
-    "You will be given the task prompt (when available), the final assistant text, any modified",
+    `You will be given the task prompt (when available), the ${textLabel}, any modified`,
     "workspace files, and the assertion(s) to check. Decide whether the run satisfies each assertion.",
     "",
     "Rules:",
@@ -378,9 +431,9 @@ export function buildJudgePrompt(input: LlmJudgeInput): string {
     "as the numbered assertions below.",
     "",
     ...contextBlocks,
-    "=== ASSISTANT TEXT ===",
+    `=== ${textHeading} ===`,
     input.assistantText,
-    "=== END ASSISTANT TEXT ===",
+    `=== END ${textHeading} ===`,
     ...workspaceBlocks,
     "",
     "=== ASSERTIONS ===",

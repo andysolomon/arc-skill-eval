@@ -65,6 +65,10 @@ export interface CasePipelineExecutionConfig {
   extraSkillPaths: string[];
   contextMode: EvalContextMode;
   sandbox: SandboxMode;
+  /** Leave the case temp directory on disk after grading. */
+  keepWorkspace?: boolean;
+  /** Safety warnings, such as a kept temp directory path. */
+  warn?: (message: string) => void;
   observabilitySinks: ObservabilitySink[];
   createSession?: PiSdkSessionFactory;
   judge?: LlmJudgeFn;
@@ -178,6 +182,8 @@ async function executeCaseVariant(args: {
     extraSkillPaths: execution.extraSkillPaths,
     contextMode: execution.contextMode,
     sandbox: execution.sandbox,
+    keepWorkspace: execution.keepWorkspace,
+    warn: execution.warn,
     timeoutMs: execution.caseTimeoutMs,
     signal: execution.signal,
   });
@@ -192,6 +198,7 @@ async function executeCaseVariant(args: {
       case: specification.evalCase,
       workspaceDir: run.workspaceDir,
       assistantText: run.assistantText,
+      transcript: run.transcript,
       observations: run.trace.observations,
       judge: execution.judge,
       judgeModel,

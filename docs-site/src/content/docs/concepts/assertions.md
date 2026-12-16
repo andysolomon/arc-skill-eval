@@ -56,7 +56,7 @@ Passes when nothing exists at the path after the run. A directory at the path fa
 { "type": "regex-match", "pattern": "conventionalcommits", "target": { "file": ".releaserc.json" } }
 ```
 
-Set `target` to `{ "file": "<relative-path>" }` or `"assistant-text"`. Without `target`, the pattern is tested against the final response. Write `pattern` as a JavaScript regular-expression string and escape backslashes for JSON. `flags` is optional, for example `"i"`.
+Set `target` to `{ "file": "<relative-path>" }`, `"assistant-text"`, or `"transcript"`. Without `target`, the pattern is tested against the final assistant message, not the commentary the agent wrote between tool calls. `"transcript"` opts into every assistant text block, including that commentary. Write `pattern` as a JavaScript regular-expression string and escape backslashes for JSON. `flags` is optional, for example `"i"`.
 
 ### `json-valid`
 
@@ -72,11 +72,13 @@ Intent assertions use explicit `id`, `kind`, and `method` fields. The stable `id
 
 ### `kind: "output"`
 
-Checks the final response. `method` is one of:
+Checks the final assistant message. `method` is one of:
 
 - `judge`: an LLM-judged claim in `prompt`. Add `threshold` (and optionally `scaleMax`, default 5) to make it a scored judge that passes when the score reaches `threshold`.
-- `regex`: `pattern` and optional `flags`, tested against the response.
-- `exact`: the response must equal `expected`.
+- `regex`: `pattern` and optional `flags`, tested against the final message.
+- `exact`: the final message must equal `expected`.
+
+`"target": "transcript"` grades every assistant text block, including commentary between tool calls. `"target": "reply"` is the default. The final message is empty when the run ends on a tool call and never sends a closing reply.
 
 ### `kind: "workspace"`
 
