@@ -42,6 +42,14 @@ export interface InitRuntimeCliOptions {
   force?: boolean;
 }
 
+export interface CalibrateCliOptions {
+  /** Print a machine-readable JSON result on stdout (see docs/cli-json-contract.md). */
+  json?: boolean;
+  feedbackPath: string;
+  bootstrapSamples?: number;
+  seed?: number;
+}
+
 export interface ReviewCliOptions {
   /** Print a machine-readable JSON result on stdout (see docs/cli-json-contract.md). */
   json?: boolean;
@@ -150,6 +158,7 @@ export type ParsedCliCommand =
   | ({ command: "run"; json?: boolean } & RunEvalsCliOptions)
   | ({ command: "init-runtime" } & InitRuntimeCliOptions)
   | ({ command: "review" } & ReviewCliOptions)
+  | ({ command: "calibrate" } & CalibrateCliOptions)
   | ({ command: "improve" } & ImproveCliOptions)
   | ({ command: "create" } & CreateCliOptions)
   | ({ command: "browse" } & BrowseCliOptions)

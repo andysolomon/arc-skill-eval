@@ -54,6 +54,11 @@ arc-skill-eval review <run-dir>
                       [--force]
                       [--json]
 
+arc-skill-eval calibrate <feedback.json>
+                         [--bootstrap <n>]
+                         [--seed <n>]
+                         [--json]
+
 arc-skill-eval improve --from-feedback <feedback.json>
                        [--dry-run]
                        [--summary | --json]

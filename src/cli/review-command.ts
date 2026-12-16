@@ -201,6 +201,13 @@ function buildFeedbackSkeleton(run: ReviewRun) {
         name: variant.name,
         grading_summary: variant.grading?.summary ?? null,
         feedback: "",
+        assertions: (variant.grading?.assertion_results ?? []).map((result, index) => ({
+          index,
+          text: result.text,
+          judge_passed: result.passed,
+          human_passed: null as boolean | null,
+          notes: "",
+        })),
       })),
     })),
   };

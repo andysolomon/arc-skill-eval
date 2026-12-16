@@ -4,6 +4,7 @@ import path from "node:path";
 import { auditCommand, renderAuditMarkdown, type AuditCommandResult, type AuditSeverity } from "./audit-command.js";
 import { bundledCommand } from "./bundled-command.js";
 import { browseCommand } from "./browse-command.js";
+import { calibrateCommand, renderCalibrateReport } from "./calibrate-command.js";
 import { createCommand, type CreateCommandResult } from "./create-command.js";
 import { emitCommand } from "./emit-command.js";
 import { improveCommand, type ImproveCommandResult } from "./improve-command.js";
@@ -231,6 +232,19 @@ export async function runCli(argv: string[]): Promise<CliInvocationResult> {
         return {
           exitCode: 0,
           stdout: `Created review for ${result.caseCount} case(s) at ${result.reviewPath}\nFeedback template: ${result.feedbackPath}\n`,
+          stderr: "",
+        };
+      }
+      case "calibrate": {
+        const result = await calibrateCommand({
+          feedbackPath: parsed.feedbackPath,
+          bootstrapSamples: parsed.bootstrapSamples,
+          seed: parsed.seed,
+        });
+        if (parsed.json) return jsonResult(result);
+        return {
+          exitCode: 0,
+          stdout: renderCalibrateReport(result),
           stderr: "",
         };
       }

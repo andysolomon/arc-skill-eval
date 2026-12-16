@@ -2,6 +2,7 @@ import { CliUsageError, type ParsedCliCommand } from "../types.js";
 import { parseAuditCommandArgs } from "./audit.js";
 import { parseBrowseCommandArgs } from "./browse.js";
 import { parseBundledCommandArgs } from "./bundled.js";
+import { parseCalibrateCommandArgs } from "./calibrate.js";
 import { parseCreateCommandArgs } from "./create.js";
 import { parseEmitCommandArgs } from "./emit.js";
 import { parseImproveCommandArgs } from "./improve.js";
@@ -75,6 +76,12 @@ const COMMAND_HELP: Record<CliCommandName, CommandHelp> = {
   review: {
     usage: "review <run-dir> [--output <dir>] [--force] [--json]",
     notes: ["review writes static review.html and feedback.json files for an eval run directory. --output writes them to another directory."],
+  },
+  calibrate: {
+    usage: "calibrate <feedback.json> [--bootstrap <n>] [--seed <n>] [--json]",
+    notes: [
+      "calibrate compares human_passed labels in feedback.json against judge verdicts and reports TPR, TNR, Cohen's kappa, disagreements, the Rogan-Gladen error-corrected pass rate, and a seeded bootstrap 95% CI.",
+    ],
   },
   improve: {
     usage: "improve --from-feedback <feedback.json> [--dry-run] [--summary | --json] [--apply]",
@@ -194,6 +201,8 @@ export function parseCliArgs(argv: string[]): ParsedCliInvocation {
       return { command: "init-runtime", ...parseInitRuntimeCommandArgs(rest) };
     case "review":
       return { command: "review", ...parseReviewCommandArgs(rest) };
+    case "calibrate":
+      return { command: "calibrate", ...parseCalibrateCommandArgs(rest) };
     case "improve":
       return { command: "improve", ...parseImproveCommandArgs(rest) };
     case "create":

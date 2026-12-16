@@ -38,6 +38,7 @@
 | `create` | `skillDir`, `evalsJsonPath`, `dryRun`, `written`, `guided`, `interactive`, `evals` (the generated `evals.json`), `fixtureInputs`, `rationale`, `adjacentNegativeAssumption` |
 | `emit` | `fromPath`, `outPath`, `skillName`, `caseCount`, `bytes`, `check`, `changed`, `wrote` |
 | `review` | `runDir`, `reviewPath`, `feedbackPath`, `compare`, `caseCount` |
+| `calibrate` | `feedbackPath`, `totalAssertions`, `labeledCount`, `unlabeledCount`, `confusion`, `tpr`, `tnr`, `agreement`, `kappa`, `observedPassRate`, `correctedPassRate`, `correctedPassRateCi`, `disagreements[]`, `warnings[]` |
 | `improve` | `feedbackPath`, `runDir`, `evalsJsonPath`, `dryRun`, `applied`, `suggestions[]`, `updatedEvals?` |
 | `audit` | `input`, `skills[]` (each with its findings), `summary` (`skillCount`, `findingCount`, `highCount`, `warnCount`, `infoCount`), `outputPath?` |
 | `optimize-description` | `mode` (`generate-only`, `score`, `optimize`) plus that mode's report |
