@@ -1,3 +1,12 @@
+## [0.31.0](https://github.com/andysolomon/arc-skill-eval/compare/v0.30.0...v0.31.0) (2026-12-16)
+
+### Features
+
+* **ablate:** add built-in ablation mode with preregistration, ceiling detection, and audit fixture skip ([7f06fd3](https://github.com/andysolomon/arc-skill-eval/commit/7f06fd3133bd5c5268c18e1da29053dfdc0e5ddd))
+* **calibrate:** add judge calibration from human-labeled feedback.json ([ec2555a](https://github.com/andysolomon/arc-skill-eval/commit/ec2555aa4c13f0baca6342f99700ab3a4f377a8d))
+* **grade:** un-batch LLM judge calls and pass scoped task/workspace context ([1a8950b](https://github.com/andysolomon/arc-skill-eval/commit/1a8950b11aa28ff23bfbb030396293ca422f59e9))
+* **observability:** CLI trace parity, benchmark cost/time deltas, and skill file usage report ([e31a89b](https://github.com/andysolomon/arc-skill-eval/commit/e31a89b74ad9a04942cf91c84be9bd774c9d1be8))
+
 ## [0.30.0](https://github.com/andysolomon/arc-skill-eval/compare/v0.29.4...v0.30.0) (2026-12-16)
 
 ### Features
