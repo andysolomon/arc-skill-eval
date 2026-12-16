@@ -1,3 +1,17 @@
+## [0.30.0](https://github.com/andysolomon/arc-skill-eval/compare/v0.29.4...v0.30.0) (2026-12-16)
+
+### Features
+
+* **cli:** preflight default model, gate audit by severity, expose replay runtime ([1256b36](https://github.com/andysolomon/arc-skill-eval/commit/1256b36e7c662c939e73b90e0f4d0c7bc9eaef12))
+
+### Bug Fixes
+
+* **deps:** bump the pi group with 8 updates ([#263](https://github.com/andysolomon/arc-skill-eval/issues/263)) ([65bb189](https://github.com/andysolomon/arc-skill-eval/commit/65bb189b8c73afd8ff841b77913c1ac8eff95ccb))
+* **deps:** bump the pi group with 8 updates ([#264](https://github.com/andysolomon/arc-skill-eval/issues/264)) ([e91b2df](https://github.com/andysolomon/arc-skill-eval/commit/e91b2dfe27dfc2e4bc6851771006a80d5a063bfc))
+* **deps:** bump the pi group with 8 updates ([#265](https://github.com/andysolomon/arc-skill-eval/issues/265)) ([85ca13a](https://github.com/andysolomon/arc-skill-eval/commit/85ca13a75a6b2615363ad82e77c861f5ce135453))
+* **deps:** bump the pi group with 8 updates ([#266](https://github.com/andysolomon/arc-skill-eval/issues/266)) ([c7125da](https://github.com/andysolomon/arc-skill-eval/commit/c7125da08140b78e168d9ad78f94da5ec6506edc))
+* **deps:** bump the pi group with 8 updates ([#267](https://github.com/andysolomon/arc-skill-eval/issues/267)) ([21aa709](https://github.com/andysolomon/arc-skill-eval/commit/21aa70998f4ad29032cadfa09338bcfccf86faa6))
+
 ## [0.29.4](https://github.com/andysolomon/arc-skill-eval/compare/v0.29.3...v0.29.4) (2026-11-24)
 
 ### Bug Fixes
