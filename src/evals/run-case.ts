@@ -85,6 +85,8 @@ export interface EvalCaseRunResult {
   contextManifest: ContextManifestJson;
   /** Aggregated tool/context activity observed during the run. */
   toolSummary: ToolSummaryJson;
+  /** Workspace-relative staged skill paths to exclude when copying `outputs/`. */
+  excludedOutputPaths?: string[];
   /** Idempotent cleanup for the workspace + underlying agent dir. */
   cleanup: () => Promise<void>;
 }
@@ -208,6 +210,9 @@ export function runEvalCaseScoped(
       trace,
       contextManifest,
       toolSummary,
+      ...(runtimeResult.stagedSkillPaths !== undefined
+        ? { excludedOutputPaths: runtimeResult.stagedSkillPaths }
+        : {}),
     };
   });
 }

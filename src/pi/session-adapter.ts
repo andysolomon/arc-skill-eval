@@ -119,10 +119,12 @@ export async function createIsolatedNoSkillsResourceLoader(options: {
   agentDir: string;
   settingsManager: SettingsManager;
 }): Promise<ResourceLoader> {
+  options.settingsManager.applyOverrides({ packages: [] });
   const baseLoader = new DefaultResourceLoader({
     cwd: options.cwd,
     agentDir: options.agentDir,
     settingsManager: options.settingsManager,
+    packageCommandOutput: "capture",
     ...ISOLATED_PI_SESSION_RESOURCE_CONFIG,
   });
   await baseLoader.reload();

@@ -201,6 +201,7 @@ async function executeCaseVariant(args: {
       variantDir: args.variantDir,
       assistantText: run.assistantText,
       workspaceDir: run.workspaceDir,
+      excludedOutputPaths: run.excludedOutputPaths,
       timing: run.timing,
       grading,
       trace: run.trace,

@@ -43,6 +43,7 @@ export interface ParsedHarnessOutput {
   toolCalls: PiSessionTelemetryToolCall[];
   inputTokens: number;
   outputTokens: number;
+  estimatedCostUsd?: number;
   parseErrors: string[];
   sessionId: string;
 }
@@ -121,7 +122,7 @@ function runCliHarnessCaseScoped(spec: CliHarnessSpec, options: RuntimeCaseOptio
     const extraSkillPaths = options.extraSkillPaths ?? [];
     const caseId = options.case.caseId;
 
-    yield* Effect.acquireRelease(
+    const stagedPaths = yield* Effect.acquireRelease(
       Effect.promise(() =>
         spec.stageSkills({
           workspaceDir: workspaceRoot,
@@ -130,8 +131,11 @@ function runCliHarnessCaseScoped(spec: CliHarnessSpec, options: RuntimeCaseOptio
           extraSkillPaths,
         }),
       ),
-      (stagedPaths) => releaseQuietly(() => spec.cleanupStagedSkills(stagedPaths)),
+      (paths) => releaseQuietly(() => spec.cleanupStagedSkills(paths)),
     );
+    const stagedSkillPaths = stagedPaths
+      .map((stagedPath) => path.relative(workspaceRoot, stagedPath).split(path.sep).join("/"))
+      .filter((rel) => rel.length > 0 && !rel.startsWith(".."));
 
     const invocation = yield* Effect.promise((signal) =>
       invoker({
@@ -190,7 +194,7 @@ function runCliHarnessCaseScoped(spec: CliHarnessSpec, options: RuntimeCaseOptio
         cacheReadTokens: 0,
         cacheWriteTokens: 0,
         totalTokens: parsed.inputTokens + parsed.outputTokens,
-        estimatedCostUsd: 0,
+        estimatedCostUsd: parsed.estimatedCostUsd ?? 0,
         contextWindowTokens: null,
         contextWindowUsedPercent: null,
       },
@@ -202,6 +206,7 @@ function runCliHarnessCaseScoped(spec: CliHarnessSpec, options: RuntimeCaseOptio
         contextMode: options.contextMode ?? "isolated",
       }),
       telemetry: deriveCliHarnessTelemetry(workspaceRoot, parsed.toolCalls),
+      stagedSkillPaths,
     };
     return result;
   });

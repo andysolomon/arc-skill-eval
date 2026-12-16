@@ -1,4 +1,4 @@
-import { access, cp, mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, readdir, readFile, rmdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { ContextManifestJson, ToolSummaryJson } from "../observability/types.js";
@@ -91,22 +91,40 @@ const WORKSPACE_OUTPUT_STAGING_PREFIXES = [
   ".github/skills",
 ] as const;
 
-function isExcludedStagingOutputPath(relativePosix: string): boolean {
+function isExcludedStagingOutputPath(relativePosix: string, excludedPaths?: readonly string[]): boolean {
   const normalized = relativePosix.replace(/\\/g, "/");
-  return WORKSPACE_OUTPUT_STAGING_PREFIXES.some(
-    (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
+  const prefixes = excludedPaths !== undefined ? excludedPaths : WORKSPACE_OUTPUT_STAGING_PREFIXES;
+  return prefixes.some(
+    (prefix) => {
+      const clean = prefix.replace(/\\/g, "/").replace(/\/+$/u, "");
+      return clean.length > 0 && (normalized === clean || normalized.startsWith(`${clean}/`));
+    },
   );
 }
 
-export function createWorkspaceOutputsCopyFilter(workspaceDir: string): (src: string) => boolean {
+export function createWorkspaceOutputsCopyFilter(
+  workspaceDir: string,
+  excludedOutputPaths?: readonly string[],
+): (src: string) => boolean {
   const root = path.resolve(workspaceDir);
   return (src: string) => {
     const relative = path.relative(root, src);
     if (relative === "" || relative.startsWith(`..${path.sep}`) || relative === "..") {
       return true;
     }
-    return !isExcludedStagingOutputPath(relative);
+    return !isExcludedStagingOutputPath(relative, excludedOutputPaths);
   };
+}
+
+async function pruneEmptyStagingParents(outputsDir: string): Promise<void> {
+  // Remove empty harness skill-staging parent dirs (e.g. `.claude/skills` and `.claude`)
+  // while leaving any agent-created skills intact.
+  for (const prefix of WORKSPACE_OUTPUT_STAGING_PREFIXES) {
+    const skillsDir = path.join(outputsDir, prefix);
+    const parentDir = path.dirname(skillsDir);
+    await rmdir(skillsDir).catch(() => undefined);
+    await rmdir(parentDir).catch(() => undefined);
+  }
 }
 
 export function resolveCaseVariantArtifactPaths(variantDir: string): CaseVariantArtifactPaths {
@@ -125,6 +143,8 @@ export interface WriteCaseVariantArtifactsInput {
   variantDir: string;
   assistantText: string;
   workspaceDir: string;
+  /** Exact workspace-relative staged skill paths to exclude from copied `outputs/`. */
+  excludedOutputPaths?: string[];
   timing: TimingJson;
   grading: GradingJson;
   trace: EvalTrace;
@@ -146,8 +166,9 @@ export async function writeCaseVariantArtifacts(
   await cp(input.workspaceDir, paths.outputs, {
     recursive: true,
     force: true,
-    filter: createWorkspaceOutputsCopyFilter(input.workspaceDir),
+    filter: createWorkspaceOutputsCopyFilter(input.workspaceDir, input.excludedOutputPaths),
   });
+  await pruneEmptyStagingParents(paths.outputs);
   await writeJsonArtifact(paths.timing, input.timing);
   await writeJsonArtifact(paths.grading, input.grading);
   await writeJsonArtifact(paths.trace, input.trace);
