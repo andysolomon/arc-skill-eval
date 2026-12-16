@@ -34,7 +34,14 @@ export async function planEvalRun(options: EvalRunOptions): Promise<EvalRunPlan>
     caseIds: options.caseIds,
   });
 
-  if (!options.createSession && (options.runtime === undefined || options.runtime.id === "pi-sdk")) {
+  const selectedCases = loadedSkills.map(({ evalsFile }) => filterCases(evalsFile, options.caseIds));
+  // No case will start (missing skill dir, or --case matched nothing). Leave
+  // that error to the caller instead of reporting a missing model first.
+  if (
+    selectedCases.some((cases) => cases.length > 0) &&
+    !options.createSession &&
+    (options.runtime === undefined || options.runtime.id === "pi-sdk")
+  ) {
     const judgeModel = !options.judge && selectedCasesNeedJudge(loadedSkills.map((item) => item.evalsFile), options.caseIds)
       ? options.judgeModel
       : undefined;
@@ -42,11 +49,11 @@ export async function planEvalRun(options: EvalRunOptions): Promise<EvalRunPlan>
     if (issues.length > 0) throw new EvalRunError(issues.join("\n"));
   }
 
-  const skills: PlannedSkillRun[] = loadedSkills.map(({ skill, evalsFile }) => ({
+  const skills: PlannedSkillRun[] = loadedSkills.map(({ skill, evalsFile }, index) => ({
     skill,
     evalsFile,
     evalsDir: path.dirname(skill.evalsJsonPath),
-    cases: filterCases(evalsFile, options.caseIds),
+    cases: selectedCases[index] ?? [],
     outputDir: resolveSkillOutputDir({
       skill,
       runId,

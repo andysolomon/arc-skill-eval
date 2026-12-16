@@ -15,6 +15,15 @@ You need Node.js 22.19 or later and one agent to run the cases:
 - Pi is the default. The Pi SDK ships with the package and reads models and API keys from `~/.pi/agent`. See [Runtime and models](https://andysolomon.github.io/arc-skill-eval/runtime-and-models/).
 - Claude Code, Codex, Cursor Agent, and GitHub Copilot CLI work through `--runtime`. See [running with other agent CLIs](docs/multi-harness-runtimes.md).
 
+To run through [OpenRouter](https://openrouter.ai/), set `OPENROUTER_API_KEY` and pass a Pi OpenRouter model. Pi's built-in default for that provider is `moonshotai/kimi-k2.7-code`:
+
+```bash
+export OPENROUTER_API_KEY=sk-or-...
+arc-skill-eval run ./skills/hello-world --model openrouter/moonshotai/kimi-k2.7-code
+```
+
+With the key set and no `--model`, Pi selects an authenticated catalog model (that OpenRouter default, when it is the one Pi would pick). A run with no model and no credentials stops once, before any case, and names the runtime, the model, and `OPENROUTER_API_KEY` or `pi` `/login`.
+
 ## Quickstart
 
 Run the bundled example skill:

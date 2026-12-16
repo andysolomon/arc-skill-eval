@@ -41,7 +41,7 @@ flowchart LR
 
 | Runtime id | Binary | Primary credentials (env) | Notes |
 |---|---|---|---|
-| `pi-sdk` (default) | (SDK dependency) | Pi `models.json` apiKey env names / `~/.pi/agent/auth.json` | Unchanged |
+| `pi-sdk` (default) | (SDK dependency) | Pi `models.json` apiKey env names, `~/.pi/agent/auth.json`, or a provider env var such as `OPENROUTER_API_KEY` | OpenRouter models use `--model openrouter/<model-id>` |
 | `codex` | `codex` | `CODEX_API_KEY` (or prior `codex login`) | Prefer key in CI |
 | `claude-code` | `claude` | `ANTHROPIC_API_KEY` (or Claude subscription login) | Prefer key in CI |
 | `cursor-agent` | `cursor-agent` | `CURSOR_API_KEY` | Prefer key in CI |

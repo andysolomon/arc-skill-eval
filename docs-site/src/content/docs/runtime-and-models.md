@@ -71,6 +71,22 @@ A minimal settings file looks like this:
 
 Set `--model` and `--judge-model` in CI or shared runs to use the same models across machines.
 
+Before any case starts, Skeval resolves the model the run will use, including that implicit default, and checks that the provider has a key or a `pi` login. A missing credential stops the run once. The error names the runtime (`pi-sdk`), the model, and the environment variable or login it needs.
+
+## OpenRouter
+
+Pi includes OpenRouter as a provider. Set `OPENROUTER_API_KEY` and pass `--model openrouter/<model-id>`. Pi's built-in default model for that provider is `moonshotai/kimi-k2.7-code`:
+
+```bash
+export OPENROUTER_API_KEY=sk-or-...
+arc-skill-eval run ./skills/hello-world \
+  --model openrouter/moonshotai/kimi-k2.7-code
+```
+
+The model id can contain slashes. The provider is the text before the first slash, so `openrouter/moonshotai/kimi-k2.7-code` is provider `openrouter` and model `moonshotai/kimi-k2.7-code`.
+
+With `OPENROUTER_API_KEY` set and no `--model`, Pi selects an authenticated catalog model. When that is the only credential, Pi uses its OpenRouter default.
+
 ## Ollama Cloud
 
 Use Ollama Cloud for smoke tests that should not depend on a local model:
