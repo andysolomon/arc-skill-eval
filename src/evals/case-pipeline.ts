@@ -182,7 +182,9 @@ async function executeCaseVariant(args: {
   try {
     const runnerModel = run.timing.model;
     const judgeModel = execution.judgeModel ??
-      (runnerModel ? { provider: runnerModel.provider, id: runnerModel.id } : undefined);
+      (runnerModel && runnerModel.provider !== "replay"
+        ? { provider: runnerModel.provider, id: runnerModel.id }
+        : undefined);
     const grading = await deps.gradeCase({
       case: specification.evalCase,
       workspaceDir: run.workspaceDir,

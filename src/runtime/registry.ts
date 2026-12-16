@@ -8,6 +8,7 @@ import { createClaudeCodeRuntime, type ClaudeInvoker } from "./claude-code/index
 import { createCodexRuntime, type CodexInvoker } from "./codex/index.js";
 import { createCopilotRuntime, type CopilotInvoker } from "./copilot/index.js";
 import { createCursorAgentRuntime, type CursorInvoker } from "./cursor-agent/index.js";
+import { createReplayRuntime, type ReplayFixtureSource } from "./replay.js";
 import type { AgentRuntime } from "./types.js";
 
 export const CLI_RUNTIME_IDS = [
@@ -16,6 +17,7 @@ export const CLI_RUNTIME_IDS = [
   "claude-code",
   "cursor-agent",
   "copilot",
+  "replay",
 ] as const;
 
 export type RuntimeId = (typeof CLI_RUNTIME_IDS)[number];
@@ -27,6 +29,7 @@ export interface ResolveRuntimeOptions {
   claudeInvoker?: ClaudeInvoker;
   cursorInvoker?: CursorInvoker;
   copilotInvoker?: CopilotInvoker;
+  replayFixture?: ReplayFixtureSource;
 }
 
 export function isCliRuntimeId(value: string): value is RuntimeId {
@@ -56,6 +59,11 @@ export function resolveRuntime(id: string | undefined, options: ResolveRuntimeOp
       return createCursorAgentRuntime({ invoker: options.cursorInvoker });
     case "copilot":
       return createCopilotRuntime({ invoker: options.copilotInvoker });
+    case "replay":
+      if (!options.replayFixture) {
+        throw new Error("Replay runtime requires a replay fixture (pass --replay-fixture <path>).");
+      }
+      return createReplayRuntime(options.replayFixture);
     default: {
       const _exhaustive: never = runtimeId;
       throw new Error(`Unhandled runtime: ${_exhaustive}`);
@@ -82,6 +90,8 @@ export async function assertRuntimeReady(
       return;
     case "copilot":
       await assertCopilotReady(env);
+      return;
+    case "replay":
       return;
     default: {
       const _exhaustive: never = runtimeId;

@@ -22,6 +22,12 @@
 //      for, or drops the provider's token counts.
 //   9. A case that asks for "sandbox": "just-bash" runs unsandboxed when
 //      --sandbox is not passed, so the agent writes to the host.
+//  10. Running without --model and with no default model or provider
+//      credentials in the Pi agent dir slips past preflight and fails per
+//      case with an opaque "No API key found for the selected model."
+//  11. Running without --model or settings.json default, when an env-var
+//      provider credential IS configured (Pi's implicit fallback), must NOT
+//      be falsely blocked by preflight.
 //
 // Each run leaves its evals-runs/ artifacts (grading.json, trace.json) in a
 // temp skill dir; the passing run asserts they exist and agree. Set
@@ -375,4 +381,86 @@ test("a case that asks for the just-bash sandbox gets it without --sandbox", asy
   } finally {
     await rm(path.join("/tmp", probe), { force: true });
   }
+});
+
+const PROVIDER_CREDENTIAL_ENV_KEYS = [
+  "OPENAI_API_KEY",
+  "ANTHROPIC_API_KEY",
+  "GEMINI_API_KEY",
+  "GOOGLE_API_KEY",
+  "MISTRAL_API_KEY",
+  "XAI_API_KEY",
+  "GROQ_API_KEY",
+  "OPENROUTER_API_KEY",
+  "CEREBRAS_API_KEY",
+  "DEEPSEEK_API_KEY",
+  "MINIMAX_API_KEY",
+  "KIMI_API_KEY",
+  "GITHUB_TOKEN",
+  "GH_TOKEN",
+  "COPILOT_GITHUB_TOKEN",
+  "AWS_ACCESS_KEY_ID",
+  "AWS_PROFILE",
+  "AWS_BEARER_TOKEN_BEDROCK",
+  "AZURE_OPENAI_API_KEY",
+];
+
+async function withClearedProviderEnv(fn) {
+  const saved = Object.fromEntries(PROVIDER_CREDENTIAL_ENV_KEYS.map((key) => [key, process.env[key]]));
+  for (const key of PROVIDER_CREDENTIAL_ENV_KEYS) delete process.env[key];
+  try {
+    return await fn();
+  } finally {
+    for (const key of PROVIDER_CREDENTIAL_ENV_KEYS) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+  }
+}
+
+test("run fails fast at preflight when no --model, no default settings, and no provider credentials exist", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "arc-skill-eval-no-creds-"));
+  const emptyAgentDir = path.join(root, "empty-agent");
+  const skillDir = path.join(root, "skills", "echo-ready");
+  await mkdir(emptyAgentDir, { recursive: true });
+  await mkdir(path.join(skillDir, "evals"), { recursive: true });
+  await writeFile(
+    path.join(skillDir, "SKILL.md"),
+    "---\nname: echo-ready\ndescription: Reply with ready.\n---\n\nReply with ready.\n",
+  );
+  await writeFile(
+    path.join(skillDir, "evals", "evals.json"),
+    JSON.stringify({ skill_name: "echo-ready", evals: DEFAULT_EVALS }, null, 2),
+  );
+
+  const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
+  process.env.PI_CODING_AGENT_DIR = emptyAgentDir;
+
+  try {
+    await withClearedProviderEnv(async () => {
+      const result = await runCli(["run", skillDir, "--json"]);
+      assert.equal(result.exitCode, 1);
+      const body = JSON.parse(result.stdout);
+      assert.equal(body.error.kind, "command");
+      assert.match(body.error.message, /no default model or provider credentials/i);
+      assert.match(body.error.message, /--model/);
+      assert.deepEqual(await listRunDirs(skillDir), []);
+    });
+  } finally {
+    if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
+    else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("run without --model or settings.json default still succeeds when models.json has an authenticated provider", async () => {
+  await withClearedProviderEnv(async () => {
+    await withFixture(async (fixture) => {
+      await rm(path.join(fixture.agentDir, "settings.json"));
+      const result = await runCli(defaultDirRunArgs(fixture, "--json"));
+      assert.equal(result.exitCode, 0, result.stderr || result.stdout);
+      const body = JSON.parse(result.stdout);
+      assert.equal(body.summary.passedCases, 2);
+    });
+  });
 });

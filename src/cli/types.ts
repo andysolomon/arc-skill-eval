@@ -23,6 +23,8 @@ export interface RunEvalsCliOptions extends CommandSelectionOptions {
   judgeModel?: ModelSelection;
   /** Harness runtime id (default pi-sdk). */
   runtime?: string;
+  /** `--replay-fixture <path>`: scripted replay fixture JSON used with `--runtime replay`. */
+  replayFixture?: string;
   /** `--case-timeout <seconds>`, converted to milliseconds. */
   caseTimeoutMs?: number;
   /** `--concurrency <n>`: how many cases run at once (default 1). */
@@ -95,6 +97,7 @@ export interface AuditCliOptions {
   input: string;
   json?: boolean;
   output?: string;
+  failOn?: import("./audit-command.js").AuditSeverity;
 }
 
 export interface PackageCliOptions {

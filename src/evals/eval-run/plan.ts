@@ -24,24 +24,6 @@ export async function planEvalRun(options: EvalRunOptions): Promise<EvalRunPlan>
     })),
   );
 
-  await preflightAgentDirRuntime({
-    agentDir: options.agentDir,
-    model: options.model,
-    judgeModel: options.judgeModel,
-    createSession: options.createSession,
-    judge: options.judge,
-    evalsFiles: loadedSkills.map((item) => item.evalsFile),
-    caseIds: options.caseIds,
-  });
-
-  if (!options.createSession && (options.runtime === undefined || options.runtime.id === "pi-sdk")) {
-    const judgeModel = !options.judge && selectedCasesNeedJudge(loadedSkills.map((item) => item.evalsFile), options.caseIds)
-      ? options.judgeModel
-      : undefined;
-    const issues = await preflightPiModels({ agentDir: options.agentDir, model: options.model, judgeModel });
-    if (issues.length > 0) throw new EvalRunError(issues.join("\n"));
-  }
-
   const skills: PlannedSkillRun[] = loadedSkills.map(({ skill, evalsFile }) => ({
     skill,
     evalsFile,
@@ -54,6 +36,40 @@ export async function planEvalRun(options: EvalRunOptions): Promise<EvalRunPlan>
       outputDirOverride: options.outputDirOverride,
     }),
   }));
+
+  const hasRunnableCases = skills.some((skill) => skill.cases.length > 0);
+
+  if (hasRunnableCases) {
+    await preflightAgentDirRuntime({
+      agentDir: options.agentDir,
+      model: options.model,
+      judgeModel: options.judgeModel,
+      createSession: options.createSession,
+      judge: options.judge,
+      evalsFiles: loadedSkills.map((item) => item.evalsFile),
+      caseIds: options.caseIds,
+    });
+
+    const needsJudge = !options.judge && selectedCasesNeedJudge(loadedSkills.map((item) => item.evalsFile), options.caseIds);
+
+    if (!options.createSession && (options.runtime === undefined || options.runtime.id === "pi-sdk")) {
+      const judgeModel = needsJudge ? options.judgeModel : undefined;
+      const issues = await preflightPiModels({ agentDir: options.agentDir, model: options.model, judgeModel });
+      if (issues.length > 0) throw new EvalRunError(issues.join("\n"));
+    } else if (options.runtime?.id === "replay" && needsJudge) {
+      if (!options.judgeModel) {
+        throw new EvalRunError(
+          "Replay runtime cannot grade LLM-judge assertions without a judge model. Pass --judge-model <provider/model>, or run only deterministic cases with --case.",
+        );
+      }
+      const issues = await preflightPiModels({
+        agentDir: options.agentDir,
+        judgeModel: options.judgeModel,
+        checkRunner: false,
+      });
+      if (issues.length > 0) throw new EvalRunError(issues.join("\n"));
+    }
+  }
 
   return { runId, iteration, skills };
 }

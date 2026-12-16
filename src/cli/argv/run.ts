@@ -1,5 +1,5 @@
 import { SANDBOX_MODE_VALUES, type ModelSelection, type SandboxMode } from "../../contracts/types.js";
-import { isCliRuntimeId } from "../../runtime/registry.js";
+import { CLI_RUNTIME_IDS, isCliRuntimeId } from "../../runtime/registry.js";
 import { CliUsageError } from "../types.js";
 import { isSandboxMode, parseModelSelectionFlag, readFlagValue } from "./shared.js";
 
@@ -21,6 +21,7 @@ export function parseRunCommandArgs(args: string[]) {
   let model: ModelSelection | undefined;
   let judgeModel: ModelSelection | undefined;
   let runtime: string | undefined;
+  let replayFixture: string | undefined;
   let caseTimeoutMs: number | undefined;
   let concurrency: number | undefined;
   let trials: number | undefined;
@@ -135,10 +136,17 @@ export function parseRunCommandArgs(args: string[]) {
       const parsed = readFlagValue(arg, args[index + 1]);
       if (!isCliRuntimeId(parsed.value)) {
         throw new CliUsageError(
-          `Invalid --runtime: ${parsed.value}. Expected pi-sdk, codex, claude-code, cursor-agent, or copilot.`,
+          `Invalid --runtime: ${parsed.value}. Expected one of: ${CLI_RUNTIME_IDS.join(", ")}.`,
         );
       }
       runtime = parsed.value;
+      index += parsed.consumedNext ? 1 : 0;
+      continue;
+    }
+
+    if (arg === "--replay-fixture" || arg.startsWith("--replay-fixture=")) {
+      const parsed = readFlagValue(arg, args[index + 1]);
+      replayFixture = parsed.value;
       index += parsed.consumedNext ? 1 : 0;
       continue;
     }
@@ -191,6 +199,14 @@ export function parseRunCommandArgs(args: string[]) {
     throw new CliUsageError("Missing required <skill-dir-or-repo> argument.");
   }
 
+  if (runtime === "replay" && !replayFixture) {
+    throw new CliUsageError("--runtime replay requires --replay-fixture <path>.");
+  }
+
+  if (replayFixture && runtime !== "replay") {
+    throw new CliUsageError("--replay-fixture can only be used with --runtime replay.");
+  }
+
   return {
     input,
     skillNames,
@@ -204,6 +220,7 @@ export function parseRunCommandArgs(args: string[]) {
     model,
     judgeModel,
     runtime,
+    replayFixture,
     caseTimeoutMs,
     concurrency,
     trials,

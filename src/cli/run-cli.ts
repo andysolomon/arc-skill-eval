@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { auditCommand, renderAuditMarkdown } from "./audit-command.js";
+import { auditCommand, renderAuditMarkdown, type AuditCommandResult, type AuditSeverity } from "./audit-command.js";
 import { bundledCommand } from "./bundled-command.js";
 import { browseCommand } from "./browse-command.js";
 import { createCommand, type CreateCommandResult } from "./create-command.js";
@@ -20,6 +20,7 @@ import { formatRunEvalsResult } from "./render.js";
 import { resolveLaminarConfig } from "./laminar-config.js";
 import { createLaminarSink } from "../observability/sinks/laminar.js";
 import { assertRuntimeReady, resolveRuntime } from "../runtime/registry.js";
+import { readReplayFixture } from "../runtime/replay.js";
 import { detectPiCliVersionSkew } from "../pi/model-preflight.js";
 import { CliCommandError, CliUsageError, type CliInvocationResult } from "./types.js";
 import { EvalRunCancelledError } from "../evals/eval-run/index.js";
@@ -287,7 +288,16 @@ export async function runCli(argv: string[]): Promise<CliInvocationResult> {
             const message = error instanceof Error ? error.message : String(error);
             throw new CliCommandError(message);
           }
-          const runtime = resolveRuntime(parsed.runtime);
+          let replayFixture;
+          if (parsed.runtime === "replay") {
+            try {
+              replayFixture = await readReplayFixture(path.resolve(parsed.replayFixture!));
+            } catch (error) {
+              const message = error instanceof Error ? error.message : String(error);
+              throw new CliCommandError(`Could not load replay fixture: ${message}`);
+            }
+          }
+          const runtime = resolveRuntime(parsed.runtime, { replayFixture });
           if (runtime.id === "pi-sdk") {
             const skewWarning = detectPiCliVersionSkew();
             if (skewWarning) warnings.push(skewWarning);
@@ -357,11 +367,12 @@ export async function runCli(argv: string[]): Promise<CliInvocationResult> {
       }
       case "audit": {
         const result = await auditCommand({ input: parsed.input, json: parsed.json, output: parsed.output });
-        if (parsed.json) return jsonResult(result);
+        const exitCode: 0 | 1 = shouldFailAudit(result.summary, parsed.failOn) ? 1 : 0;
+        if (parsed.json) return jsonResult(result, exitCode);
         const stdout = renderAuditMarkdown(result);
         const outputNote = result.outputPath ? `\nWrote audit report: ${result.outputPath}\n` : "";
         return {
-          exitCode: 0,
+          exitCode,
           stdout: `${stdout}${outputNote}`,
           stderr: "",
         };
@@ -507,6 +518,18 @@ export async function runCli(argv: string[]): Promise<CliInvocationResult> {
       stdout: "",
       stderr: `${error instanceof Error ? error.stack ?? error.message : String(error)}\n`,
     };
+  }
+}
+
+function shouldFailAudit(summary: AuditCommandResult["summary"], failOn: AuditSeverity | undefined): boolean {
+  if (!failOn) return false;
+  switch (failOn) {
+    case "high":
+      return summary.highCount > 0;
+    case "warn":
+      return summary.highCount + summary.warnCount > 0;
+    case "info":
+      return summary.findingCount > 0;
   }
 }
 

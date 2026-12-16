@@ -49,11 +49,11 @@ const GENERAL_NOTES = [
 const COMMAND_HELP: Record<CliCommandName, CommandHelp> = {
   run: {
     usage:
-      "run <skill-dir-or-repo> [--skill <name>]... [--case <id>]... [--runtime pi-sdk|codex|claude-code|cursor-agent|copilot] [--model <provider/model[:thinking]>] [--judge-model <provider/model[:thinking]>] [--agent-dir <path>] [--output-dir <path>] [--iteration <name>] [--extra-skill <path>]... [--context-mode isolated|ambient] [--sandbox none|just-bash] [--case-timeout <seconds>] [--concurrency <n>] [--trials <n>] [--compare] [--strict] [--stamp] [--laminar] [--json]",
+      "run <skill-dir-or-repo> [--skill <name>]... [--case <id>]... [--runtime pi-sdk|codex|claude-code|cursor-agent|copilot|replay] [--replay-fixture <path>] [--model <provider/model[:thinking]>] [--judge-model <provider/model[:thinking]>] [--agent-dir <path>] [--output-dir <path>] [--iteration <name>] [--extra-skill <path>]... [--context-mode isolated|ambient] [--sandbox none|just-bash] [--case-timeout <seconds>] [--concurrency <n>] [--trials <n>] [--compare] [--strict] [--stamp] [--laminar] [--json]",
     notes: [
       SKILL_DIR_OR_REPO_NOTE,
       "run writes assistant.md, outputs/, timing.json, grading.json and observability files for each case under <skillDir>/evals-runs/<runId>/eval-<id>/. --output-dir changes that location.",
-      "--runtime picks the agent harness. The default is pi-sdk. codex, claude-code, cursor-agent and copilot each read their own API key env vars, listed in docs/multi-harness-runtimes.md.",
+      "--runtime picks the agent harness. The default is pi-sdk. codex, claude-code, cursor-agent and copilot each read their own API key env vars, listed in docs/multi-harness-runtimes.md. replay runs offline against a scripted --replay-fixture <path> JSON file ({ assistantText, files?, usage? } or { cases: { <id>: ... }, default? }).",
       "--model pins the model that runs the skill. --judge-model pins the model that grades LLM assertions.",
       MODEL_NOTE,
       "--compare runs each case once with the skill and once without it, and writes benchmark.json.",
@@ -101,10 +101,11 @@ const COMMAND_HELP: Record<CliCommandName, CommandHelp> = {
     ],
   },
   audit: {
-    usage: "audit <skill-dir-or-repo> [--json] [--output <path>]",
+    usage: "audit <skill-dir-or-repo> [--fail-on high|warn|info] [--json] [--output <path>]",
     notes: [
       "audit runs deterministic skill-quality checks on frontmatter, sprawl, eval coverage, local links and duplicate skill families.",
       "For a skill with a suite, audit also sets up each case's workspace and grades the script assertions before any agent runs. An assertion that already passes cannot fail, and is reported. audit compares evals/sync.json with the files on disk and reports a skill or suite that changed since `run --stamp`. No model is called.",
+      "--fail-on <high|warn|info> exits 1 when any finding meets or exceeds that severity. Use it in CI to gate invalid suites or stale sync records.",
       "--output also writes the report to <path>, as Markdown or, with --json, as JSON.",
       SKILL_DIR_OR_REPO_NOTE,
     ],
