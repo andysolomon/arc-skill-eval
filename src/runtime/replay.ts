@@ -12,7 +12,20 @@ export interface ReplayFixture {
   usage?: { inputTokens?: number; outputTokens?: number };
 }
 
-export function validateReplayFixture(value: unknown, source = "replay fixture"): ReplayFixture {
+export interface ReplayFixtureMap {
+  /** Per-case fixtures keyed by case id. */
+  cases: Record<string, ReplayFixture>;
+  /** Fallback fixture for cases not listed in `cases`. */
+  default?: ReplayFixture;
+}
+
+export type ReplayFixtureSource = ReplayFixture | ReplayFixtureMap;
+
+function isReplayFixtureMap(value: ReplayFixtureSource): value is ReplayFixtureMap {
+  return "cases" in value;
+}
+
+function validateSingleReplayFixture(value: unknown, source: string): ReplayFixture {
   const issues: string[] = [];
   const record = value as Record<string, unknown> | null;
   if (typeof record !== "object" || record === null || Array.isArray(record)) {
@@ -36,18 +49,48 @@ export function validateReplayFixture(value: unknown, source = "replay fixture")
   return record as unknown as ReplayFixture;
 }
 
-export async function readReplayFixture(fixturePath: string): Promise<ReplayFixture> {
+export function validateReplayFixture(value: unknown, source = "replay fixture"): ReplayFixtureSource {
+  const record = value as Record<string, unknown> | null;
+  if (typeof record !== "object" || record === null || Array.isArray(record)) {
+    throw new Error(`${source}: expected a JSON object.`);
+  }
+  if ("cases" in record) {
+    if (typeof record.cases !== "object" || record.cases === null || Array.isArray(record.cases)) {
+      throw new Error(`Invalid ${source}:\n- \`cases\` must be an object of caseId → replay fixture.`);
+    }
+    const cases: Record<string, ReplayFixture> = {};
+    for (const [caseId, entry] of Object.entries(record.cases)) {
+      cases[caseId] = validateSingleReplayFixture(entry, `${source} (cases["${caseId}"])`);
+    }
+    const fallback = record.default === undefined
+      ? undefined
+      : validateSingleReplayFixture(record.default, `${source} (default)`);
+    return fallback ? { cases, default: fallback } : { cases };
+  }
+  return validateSingleReplayFixture(record, source);
+}
+
+export async function readReplayFixture(fixturePath: string): Promise<ReplayFixtureSource> {
   const raw = await readFile(fixturePath, "utf8");
   return validateReplayFixture(JSON.parse(raw), fixturePath);
 }
 
 const REPLAY_MODEL = { provider: "replay", id: "scripted" };
 
-export function createReplayRuntime(fixture: ReplayFixture): AgentRuntime {
+export function createReplayRuntime(fixture: ReplayFixtureSource): AgentRuntime {
   return {
     id: "replay",
-    runCase: async (options) => replayCase(fixture, options),
+    runCase: async (options) => replayCase(resolveFixtureForCase(fixture, options.case.caseId), options),
   };
+}
+
+function resolveFixtureForCase(source: ReplayFixtureSource, caseId: string): ReplayFixture {
+  if (!isReplayFixtureMap(source)) return source;
+  const entry = source.cases[caseId] ?? source.default;
+  if (!entry) {
+    throw new Error(`Replay fixture has no entry for case "${caseId}" and no "default" fallback.`);
+  }
+  return entry;
 }
 
 export async function createReplayRuntimeFromFile(fixturePath: string): Promise<AgentRuntime> {

@@ -10,6 +10,8 @@ export interface PiModelPreflightOptions {
   agentDir?: string;
   model?: ModelSelection;
   judgeModel?: ModelSelection;
+  /** Skip checking the runner model (e.g. non-Pi runtimes that only use Pi for judging). */
+  checkRunner?: boolean;
 }
 
 /**
@@ -28,12 +30,27 @@ export async function preflightPiModels(options: PiModelPreflightOptions): Promi
   const runner = options.model ?? (defaultProvider && defaultModel ? { provider: defaultProvider, id: defaultModel } : undefined);
 
   const checks: Array<{ role: "runner" | "judge"; selection: ModelSelection }> = [];
-  if (runner) checks.push({ role: "runner", selection: runner });
-  if (options.judgeModel && !sameModel(options.judgeModel, runner)) {
+  const issues: string[] = [];
+
+  if (options.checkRunner !== false) {
+    if (runner) {
+      checks.push({ role: "runner", selection: runner });
+    } else {
+      const available = await modelRuntime.getAvailable();
+      if (available.length === 0) {
+        issues.push(
+          `Runner model: no default model or provider credentials configured in ${bootstrap.credentialsAgentDir}. ` +
+            "Pass --model <provider/model>, set a provider API key environment variable, log in with `pi` (/login), " +
+            "or initialize an eval runtime with `arc-skill-eval init-runtime`.",
+        );
+      }
+    }
+  }
+
+  if (options.judgeModel && (options.checkRunner === false || !sameModel(options.judgeModel, runner))) {
     checks.push({ role: "judge", selection: options.judgeModel });
   }
 
-  const issues: string[] = [];
   for (const { role, selection } of checks) {
     const model = modelRuntime.getModel(selection.provider, selection.id);
     if (!model) {

@@ -24,7 +24,8 @@ description: Every arc-skill-eval command and flag, with model pinning, runtimes
 arc-skill-eval run <skill-dir-or-repo>
                    [--skill <name>]...
                    [--case <id>]...
-                   [--runtime pi-sdk|codex|claude-code|cursor-agent|copilot]
+                   [--runtime pi-sdk|codex|claude-code|cursor-agent|copilot|replay]
+                   [--replay-fixture <path>]
                    [--model <provider/model[:thinking]>]
                    [--judge-model <provider/model[:thinking]>]
                    [--agent-dir <path>]
@@ -72,6 +73,7 @@ arc-skill-eval browse [<skill-dir-or-repo>]
                       [--no-baseline]
 
 arc-skill-eval audit <skill-dir-or-repo>
+                     [--fail-on high|warn|info]
                      [--json]
                      [--output <path>]
 
@@ -254,11 +256,11 @@ For a skill that has a suite, `audit` also checks the suite itself:
 
 Judge assertions are skipped by the null run, because grading them needs a model. Assertions that check absence (`file-absent`, the `*-forbidden` behaviors, safety assertions) pass on a null run by design and are not reported one by one.
 
-`audit` exits `0` even when it reports findings. To fail a CI job, read the finding counts in the `--json` output.
+By default, `audit` exits `0` even when it reports findings. Pass `--fail-on high`, `--fail-on warn`, or `--fail-on info` to exit `1` when any finding meets or exceeds that severity (both Markdown and `--json` modes keep the full report payload on stdout).
 
 ```bash
 arc-skill-eval audit ./skills/arc-conventional-commits
-arc-skill-eval audit . --json --output ./audit.json
+arc-skill-eval audit . --fail-on high --json --output ./audit.json
 ```
 
 Like `run`, the argument is a skill directory or a repo root. For a repo root, the command checks every `SKILL.md` and `evals/evals.json` pair it finds.
@@ -418,9 +420,9 @@ arc-skill-eval run ./skills/hello-world --case default-world
 arc-skill-eval run . --skill hello-world --case named-ada --case assistant-names-file
 ```
 
-### `--runtime pi-sdk|codex|claude-code|cursor-agent|copilot`
+### `--runtime pi-sdk|codex|claude-code|cursor-agent|copilot|replay`
 
-Choose the agent that runs each case. The default is `pi-sdk`. The other four start the vendor's command-line agent in the case workspace, read its JSON event stream, and grade it with the same assertions and artifacts.
+Choose the agent that runs each case. The default is `pi-sdk`. The CLI adapters start the vendor's command-line agent in the case workspace, read its JSON event stream, and grade it with the same assertions and artifacts. `replay` runs offline against a scripted `--replay-fixture <path>` JSON file (`{ assistantText, files?, usage? }` or `{ cases: { <id>: ... }, default? }`), which is useful for verifying probes and suites against known-good and known-bad outputs with zero API calls.
 
 | Runtime | Binary | Credentials |
 | --- | --- | --- |
@@ -429,10 +431,12 @@ Choose the agent that runs each case. The default is `pi-sdk`. The other four st
 | `claude-code` | `claude` | `ANTHROPIC_API_KEY` or a Claude login |
 | `cursor-agent` | `cursor-agent` | `CURSOR_API_KEY` |
 | `copilot` | `copilot` | `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, or `GITHUB_TOKEN` |
+| `replay` | none, bundled | none (requires `--replay-fixture <path>`; `--judge-model` if suite has judge assertions) |
 
 ```bash
 arc-skill-eval run ./skills/hello-world --runtime claude-code
 arc-skill-eval run ./skills/hello-world --runtime codex --model openai/<codex-model-id>
+arc-skill-eval run ./skills/hello-world --runtime replay --replay-fixture ./fixture.json
 ```
 
 `--model` still takes the `provider/model` form. A command-line runtime receives the part after the slash. The command-line runtimes do not support `--sandbox just-bash`. The judge keeps its own credentials, set by `--judge-model`. See [Runtime and models](/arc-skill-eval/runtime-and-models/) and [`docs/multi-harness-runtimes.md`](https://github.com/andysolomon/arc-skill-eval/blob/main/docs/multi-harness-runtimes.md).

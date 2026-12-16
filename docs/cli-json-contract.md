@@ -26,7 +26,7 @@
 | Exit | stdout has `error`? | Meaning |
 |---|---|---|
 | 0 | no | Success. For `run`, every hard assertion passed in every trial. |
-| 1 | no | A verdict, not a crash: `run` had a failing case or hard assertion (or a soft miss with `--strict`, or a failed trial with `--trials`), or `emit --check` found drift. |
+| 1 | no | A verdict, not a crash: `run` had a failing case or hard assertion (or a soft miss with `--strict`, or a failed trial with `--trials`), `audit --fail-on <severity>` found a finding at or above that severity, or `emit --check` found drift. |
 | 1 | yes | The command did not complete. See `error.kind`. |
 | 130 | yes | `run` was cancelled with Ctrl-C (`error.kind` is `cancelled`). |
 
