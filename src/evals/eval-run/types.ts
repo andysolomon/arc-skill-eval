@@ -5,7 +5,7 @@ import type { AgentRuntime } from "../../runtime/types.js";
 import type { DiscoveredEvalSkill } from "../discover.js";
 import type { CaseRunArtifacts, CaseRunComparison, VariantRunArtifacts } from "../case-pipeline.js";
 import type { LlmJudgeFn } from "../grade.js";
-import type { BenchmarkJson, EvalCase, EvalRunVariant, EvalsJsonFile, TrialsJson } from "../types.js";
+import type { BenchmarkJson, EvalCase, EvalRunVariant, EvalsJsonFile, SkillFileUsageReport, TrialsJson } from "../types.js";
 import type { EvalContextMode } from "../../observability/types.js";
 
 export class EvalRunError extends Error {
@@ -35,6 +35,8 @@ export interface EvalRunOptions {
   runId?: string;
   iteration?: string;
   compare?: boolean;
+  /** Attach the target skill in single-variant runs (default true). */
+  attachSkill?: boolean;
   extraSkillPaths?: string[];
   contextMode?: EvalContextMode;
   sandbox?: SandboxMode;
@@ -113,6 +115,8 @@ export interface SkillRunResult {
   trials?: TrialsJson;
   /** Present when the run asked for a stamp: whether the sync record was written, and why not. */
   sync?: { stamped: true; path: string } | { stamped: false; reason: string };
+  /** Per-file opened-vs-available report for files shipped in the skill directory. */
+  skillFileUsage?: SkillFileUsageReport;
 }
 
 export interface EvalRunSummary {

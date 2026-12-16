@@ -284,8 +284,14 @@ async function walk(dir: string, depth: number, found: string[]): Promise<void> 
     return;
   }
 
+  if (entries.some((entry) => entry.isFile() && entry.name === ".arc-ablation-fixture")) {
+    return;
+  }
+
   if (entries.some((entry) => entry.isFile() && entry.name === "SKILL.md")) {
-    found.push(path.join(dir, "SKILL.md"));
+    const skillPath = path.join(dir, "SKILL.md");
+    if (await isAblationFixtureSkill(skillPath)) return;
+    found.push(skillPath);
     return;
   }
 
@@ -293,6 +299,17 @@ async function walk(dir: string, depth: number, found: string[]): Promise<void> 
     if (!entry.isDirectory()) continue;
     if (entry.name === "node_modules" || entry.name === ".git" || entry.name === "evals-runs") continue;
     await walk(path.join(dir, entry.name), depth + 1, found);
+  }
+}
+
+async function isAblationFixtureSkill(skillPath: string): Promise<boolean> {
+  try {
+    const text = await readFile(skillPath, "utf8");
+    const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---/u);
+    if (!match?.[1]) return false;
+    return /^\s*ablation-fixture\s*:\s*true\s*$/mu.test(match[1]);
+  } catch {
+    return false;
   }
 }
 

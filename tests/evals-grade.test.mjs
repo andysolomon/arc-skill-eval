@@ -123,19 +123,18 @@ test("gradeEvalCase resolves every assertion (string + script mixture, all pass)
     assert.match(result.assertion_results[3].evidence, /Valid JSON/);
 
     assert.equal(result.assertion_results[4].text, "The assistant mentions the config file.");
-    assert.match(result.assertion_results[4].evidence, /matched #1/);
+    assert.match(result.assertion_results[4].evidence, /matched #0/);
 
     assert.equal(
       result.assertion_results[5].text,
       "regex-match: /\\bsuccess\\b/i in assistant-text",
     );
 
-    // Judge was called exactly once, batching the two string assertions.
-    assert.equal(judgeCalls.length, 1);
-    assert.deepEqual(judgeCalls[0].assertions, [
-      "The assistant reports success.",
-      "The assistant mentions the config file.",
-    ]);
+    // Un-batched: each judge assertion gets its own focused call with the task prompt.
+    assert.equal(judgeCalls.length, 2);
+    assert.deepEqual(judgeCalls[0].assertions, ["The assistant reports success."]);
+    assert.deepEqual(judgeCalls[1].assertions, ["The assistant mentions the config file."]);
+    assert.equal(judgeCalls[0].context?.prompt, "noop");
   } finally {
     await ws.cleanup();
   }
@@ -270,13 +269,17 @@ test("gradeEvalCase marks all string assertions failed when judge throws", async
   }
 });
 
-test("gradeEvalCase marks string assertions failed when judge returns malformed output", async () => {
+test("gradeEvalCase isolates malformed judge output to the failing assertion only", async () => {
   const ws = await makeTempWorkspace();
   try {
-    // Wrong-shape judge output: missing 'evidence' on second entry.
-    const judge = async () => ({
-      results: [{ passed: true, evidence: "ok" }, { passed: true }],
-    });
+    // First assertion returns valid output; second returns wrong shape (missing evidence).
+    let call = 0;
+    const judge = async () => {
+      call += 1;
+      return call === 1
+        ? { results: [{ passed: true, evidence: "ok" }] }
+        : { results: [{ passed: true }] };
+    };
 
     const result = await gradeEvalCase({
       case: {
@@ -289,21 +292,21 @@ test("gradeEvalCase marks string assertions failed when judge returns malformed 
       judge,
     });
 
-    assert.equal(result.summary.passed, 0);
-    assert.equal(result.summary.failed, 2);
-    for (const r of result.assertion_results) {
-      assert.equal(r.evidence, "Judge returned unparseable output");
-    }
+    assert.equal(result.summary.passed, 1);
+    assert.equal(result.summary.failed, 1);
+    assert.equal(result.assertion_results[0].passed, true);
+    assert.equal(result.assertion_results[1].passed, false);
+    assert.equal(result.assertion_results[1].evidence, "Judge returned unparseable output");
   } finally {
     await ws.cleanup();
   }
 });
 
-test("gradeEvalCase marks string assertions failed when judge returns wrong-length array", async () => {
+test("gradeEvalCase marks assertion failed when judge returns wrong-length array", async () => {
   const ws = await makeTempWorkspace();
   try {
     const judge = async () => ({
-      results: [{ passed: true, evidence: "only one entry" }],
+      results: [],
     });
 
     const result = await gradeEvalCase({
@@ -322,6 +325,55 @@ test("gradeEvalCase marks string assertions failed when judge returns wrong-leng
     for (const r of result.assertion_results) {
       assert.equal(r.evidence, "Judge returned unparseable output");
     }
+  } finally {
+    await ws.cleanup();
+  }
+});
+
+test("gradeEvalCase passes scoped prompt, modified workspace files (bounded), and trace summary to judges", async () => {
+  const ws = await makeTempWorkspace();
+  try {
+    await writeFile(path.join(ws.dir, "summary.md"), "Generated summary content.\n", "utf-8");
+    await writeFile(path.join(ws.dir, "huge.txt"), "x".repeat(20_000), "utf-8");
+
+    const seen = [];
+    const judge = async (input) => {
+      seen.push(input);
+      return { results: [{ passed: true, evidence: "saw workspace file" }] };
+    };
+
+    const result = await gradeEvalCase({
+      case: {
+        id: "context-1",
+        prompt: "Write a concise summary to summary.md.",
+        assertions: ["summary.md contains the generated summary."],
+      },
+      workspaceDir: ws.dir,
+      assistantText: "Done.",
+      observations: {
+        assistantText: "Done.",
+        toolCalls: [{ toolCallId: "1", toolName: "write", inputSummary: "summary.md" }],
+        toolResults: [],
+        bashCommands: ["npm test"],
+        touchedFiles: [],
+        writtenFiles: ["summary.md", "huge.txt", "../outside.txt"],
+        editedFiles: [],
+        skillReads: [],
+        externalCalls: [],
+      },
+      judge,
+    });
+
+    assert.equal(result.summary.passed, 1);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].context?.prompt, "Write a concise summary to summary.md.");
+    assert.equal(seen[0].context?.workspaceFiles?.length, 2); // ../outside.txt rejected
+    assert.equal(seen[0].context?.workspaceFiles?.[0].path, "summary.md");
+    assert.match(seen[0].context?.workspaceFiles?.[0].content, /Generated summary content/);
+    assert.equal(seen[0].context?.workspaceFiles?.[1].truncated, true);
+    assert.ok(seen[0].context.workspaceFiles[1].content.length < 5_000);
+    assert.match(seen[0].context?.traceSummary ?? "", /write/);
+    assert.match(seen[0].context?.traceSummary ?? "", /npm test/);
   } finally {
     await ws.cleanup();
   }

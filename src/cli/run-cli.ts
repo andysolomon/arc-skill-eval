@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import { ablateCommand, renderAblateReport } from "./ablate-command.js";
 import { auditCommand, renderAuditMarkdown, type AuditCommandResult, type AuditSeverity } from "./audit-command.js";
 import { bundledCommand } from "./bundled-command.js";
 import { browseCommand } from "./browse-command.js";
+import { calibrateCommand, renderCalibrateReport } from "./calibrate-command.js";
 import { createCommand, type CreateCommandResult } from "./create-command.js";
 import { emitCommand } from "./emit-command.js";
 import { improveCommand, type ImproveCommandResult } from "./improve-command.js";
@@ -233,6 +235,71 @@ export async function runCli(argv: string[]): Promise<CliInvocationResult> {
           stdout: `Created review for ${result.caseCount} case(s) at ${result.reviewPath}\nFeedback template: ${result.feedbackPath}\n`,
           stderr: "",
         };
+      }
+      case "calibrate": {
+        const result = await calibrateCommand({
+          feedbackPath: parsed.feedbackPath,
+          bootstrapSamples: parsed.bootstrapSamples,
+          seed: parsed.seed,
+        });
+        if (parsed.json) return jsonResult(result);
+        return {
+          exitCode: 0,
+          stdout: renderCalibrateReport(result),
+          stderr: "",
+        };
+      }
+      case "ablate": {
+        const cancellation = installRunCancellation();
+        try {
+          try {
+            await assertRuntimeReady(parsed.runtime, process.env);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            throw new CliCommandError(message);
+          }
+          let replayFixture;
+          if (parsed.runtime === "replay") {
+            try {
+              replayFixture = await readReplayFixture(path.resolve(parsed.replayFixture!));
+            } catch (error) {
+              const message = error instanceof Error ? error.message : String(error);
+              throw new CliCommandError(`Could not load replay fixture: ${message}`);
+            }
+          }
+          const runtime = resolveRuntime(parsed.runtime, { replayFixture });
+          const result = await ablateCommand({
+            skillDir: parsed.skillDir,
+            configPath: parsed.configPath,
+            outputDir: parsed.outputDir,
+            caseIds: parsed.caseIds,
+            model: parsed.model,
+            judgeModel: parsed.judgeModel,
+            agentDir: parsed.agentDir,
+            runtime,
+            sandbox: parsed.sandbox,
+            trials: parsed.trials,
+            concurrency: parsed.concurrency,
+            caseTimeoutMs: parsed.caseTimeoutMs,
+            signal: cancellation.signal,
+          });
+          if (parsed.json) return jsonResult(result);
+          return {
+            exitCode: 0,
+            stdout: renderAblateReport(result),
+            stderr: "",
+          };
+        } catch (error) {
+          if (error instanceof EvalRunCancelledError) {
+            const message = "Ablation cancelled. In-flight cases were stopped and their temporary workspaces removed.";
+            return jsonMode
+              ? jsonError("cancelled", message, 130)
+              : { exitCode: 130, stdout: "", stderr: `${message}\n` };
+          }
+          throw error;
+        } finally {
+          cancellation.dispose();
+        }
       }
       case "improve": {
         const result = await improveCommand({

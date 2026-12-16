@@ -464,3 +464,39 @@ test("run without --model or settings.json default still succeeds when models.js
     });
   });
 });
+
+test("LLM judge grades each assertion in its own call with prompt and written workspace file context", async () => {
+  const judgePrompts = [];
+  await withFixture(async (fixture) => {
+    const result = await runCli(runArgs(fixture, "--model", `${PROVIDER}/fake-1`, "--judge-model", `${PROVIDER}/fake-alt`, "--json"));
+    assert.equal(result.exitCode, 0, result.stderr || result.stdout);
+    const body = JSON.parse(result.stdout);
+    assert.equal(body.summary.passedAssertions, 2);
+    assert.equal(judgePrompts.length, 2);
+    assert.match(judgePrompts[0], /Write a haiku into poem\.txt/);
+    assert.match(judgePrompts[0], /poem\.txt/);
+    assert.match(judgePrompts[0], /Autumn moonlight/);
+    assert.match(judgePrompts[0], /First assertion check/);
+    assert.doesNotMatch(judgePrompts[0], /Second assertion check/);
+    assert.match(judgePrompts[1], /Second assertion check/);
+    assert.doesNotMatch(judgePrompts[1], /First assertion check/);
+  }, {
+    evals: [{
+      id: "haiku",
+      prompt: "Write a haiku into poem.txt.",
+      assertions: ["First assertion check", "Second assertion check"],
+    }],
+    models: [{ id: "fake-alt", contextWindow: 64000 }],
+    reply: (body) => {
+      if (body.model === "fake-alt") {
+        const text = JSON.stringify(body.messages);
+        judgePrompts.push(text);
+        return { text: JSON.stringify({ results: [{ passed: true, evidence: "verified" }] }) };
+      }
+      if (body.messages?.some((m) => m.role === "tool")) {
+        return { text: "Done." };
+      }
+      return { toolCalls: [{ name: "write", args: { path: "poem.txt", content: "Autumn moonlight\n" } }] };
+    },
+  });
+});

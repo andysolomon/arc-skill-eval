@@ -13,6 +13,7 @@ import type {
   EvalCaseId,
   EvalRunVariant,
   GradingJson,
+  SkillFileUsageReport,
   TrialsAssertionResult,
   TrialsCaseResult,
   TrialsDelta,
@@ -80,6 +81,7 @@ export async function writeSkillBenchmark(args: {
   outputDir: string;
   cases: CaseRunArtifacts[];
   errors: Array<{ caseId: string; message: string }>;
+  skillFiles?: SkillFileUsageReport;
 }): Promise<{ benchmarkPath: string; benchmark: BenchmarkJson }> {
   const benchmark = buildBenchmarkJson(args);
   const benchmarkPath = path.join(args.outputDir, "benchmark.json");
@@ -180,6 +182,7 @@ function buildBenchmarkJson(args: {
   outputDir: string;
   cases: CaseRunArtifacts[];
   errors: Array<{ caseId: string; message: string }>;
+  skillFiles?: SkillFileUsageReport;
 }): BenchmarkJson {
   const cases: BenchmarkCaseResult[] = [];
   const caseArtifacts: Record<EvalCaseId, Partial<Record<EvalRunVariant, BenchmarkVariantArtifacts>>> = {};
@@ -190,11 +193,26 @@ function buildBenchmarkJson(args: {
   let casesWithDelta = 0;
   let assertionsCompared = 0;
   let assertionsPassingInBoth = 0;
+  let withCostUsd = 0;
+  let withoutCostUsd = 0;
+  let withDurationMs = 0;
+  let withoutDurationMs = 0;
+  let withTokens = 0;
+  let withoutTokens = 0;
+  let comparedCaseCount = 0;
 
   for (const caseRun of args.cases) {
     const withSkill = caseRun.variants?.with_skill;
     const withoutSkill = caseRun.variants?.without_skill;
     if (!withSkill || !withoutSkill) continue;
+    comparedCaseCount += 1;
+
+    withCostUsd += withSkill.timing.estimated_cost_usd ?? 0;
+    withoutCostUsd += withoutSkill.timing.estimated_cost_usd ?? 0;
+    withDurationMs += withSkill.timing.duration_ms ?? 0;
+    withoutDurationMs += withoutSkill.timing.duration_ms ?? 0;
+    withTokens += withSkill.timing.total_tokens ?? 0;
+    withoutTokens += withoutSkill.timing.total_tokens ?? 0;
 
     const withSummary = toBenchmarkVariantSummary(withSkill.grading);
     const withoutSummary = toBenchmarkVariantSummary(withoutSkill.grading);
@@ -246,12 +264,26 @@ function buildBenchmarkJson(args: {
           : withSkillPassRate - withoutSkillPassRate,
       assertions_passing_in_both: assertionsPassingInBoth,
       assertions_compared: assertionsCompared,
+      ...(comparedCaseCount > 0
+        ? {
+            with_skill_cost_usd: withCostUsd,
+            without_skill_cost_usd: withoutCostUsd,
+            cost_delta_usd: withCostUsd - withoutCostUsd,
+            with_skill_duration_ms: withDurationMs,
+            without_skill_duration_ms: withoutDurationMs,
+            duration_delta_ms: withDurationMs - withoutDurationMs,
+            with_skill_total_tokens: withTokens,
+            without_skill_total_tokens: withoutTokens,
+            tokens_delta: withTokens - withoutTokens,
+          }
+        : {}),
     },
     cases,
     errors: args.errors.map((error) => ({
       case_id: error.caseId,
       message: error.message,
     })),
+    ...(args.skillFiles ? { skill_files: args.skillFiles } : {}),
     metadata: {
       runtime: "pi",
       extensions: {

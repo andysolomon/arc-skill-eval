@@ -60,6 +60,8 @@ export interface CasePipelineExecutionConfig {
   judgeModel?: ModelSelection;
   agentDir?: string;
   compare: boolean;
+  /** Attach the target skill in single-variant runs (default true). */
+  attachSkill?: boolean;
   extraSkillPaths: string[];
   contextMode: EvalContextMode;
   sandbox: SandboxMode;
@@ -114,14 +116,15 @@ export async function executeCasePipeline(input: ExecuteCasePipelineInput): Prom
   const caseDir = path.join(context.outputDir, `eval-${caseSlug}`);
 
   if (!execution.compare) {
+    const attachSkill = execution.attachSkill ?? true;
     const single = await executeCaseVariant({
       specification,
       execution,
       context,
       deps,
-      variant: "with_skill",
+      variant: attachSkill ? "with_skill" : "without_skill",
       variantDir: caseDir,
-      attachSkill: true,
+      attachSkill,
     });
     return { caseId: String(specification.evalCase.id), ...single };
   }

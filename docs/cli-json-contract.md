@@ -38,6 +38,8 @@
 | `create` | `skillDir`, `evalsJsonPath`, `dryRun`, `written`, `guided`, `interactive`, `evals` (the generated `evals.json`), `fixtureInputs`, `rationale`, `adjacentNegativeAssumption` |
 | `emit` | `fromPath`, `outPath`, `skillName`, `caseCount`, `bytes`, `check`, `changed`, `wrote` |
 | `review` | `runDir`, `reviewPath`, `feedbackPath`, `compare`, `caseCount` |
+| `calibrate` | `feedbackPath`, `totalAssertions`, `labeledCount`, `unlabeledCount`, `confusion`, `tpr`, `tnr`, `agreement`, `kappa`, `observedPassRate`, `correctedPassRate`, `correctedPassRateCi`, `disagreements[]`, `warnings[]` |
+| `ablate` | `run_id`, `skill_name`, `skill_dir`, `output_dir`, `preregistrationPath`, `reportPath`, `baseline`, `trials`, `prune_rule`, `conditions[]`, `ceiling` |
 | `improve` | `feedbackPath`, `runDir`, `evalsJsonPath`, `dryRun`, `applied`, `suggestions[]`, `updatedEvals?` |
 | `audit` | `input`, `skills[]` (each with its findings), `summary` (`skillCount`, `findingCount`, `highCount`, `warnCount`, `infoCount`), `outputPath?` |
 | `optimize-description` | `mode` (`generate-only`, `score`, `optimize`) plus that mode's report |
@@ -50,7 +52,8 @@
 Notes on `run`:
 
 - `summary.selfJudgedCases` counts cases whose judge assertions were graded by the model that ran them. `selfJudgeModel` names it.
-- `skills[].benchmark.cases[].assertions[]` (with `--compare`) gives `index`, `text`, `with_skill`, `without_skill` and `discriminates` for each assertion. `benchmark.summary.assertions_passing_in_both` counts the ones that passed without the skill too.
+- `skills[].benchmark.cases[].assertions[]` (with `--compare`) gives `index`, `text`, `with_skill`, `without_skill` and `discriminates` for each assertion. `benchmark.summary.assertions_passing_in_both` counts the ones that passed without the skill too, and `benchmark.summary` also reports aggregated cost/duration/token deltas (`cost_delta_usd`, `duration_delta_ms`, `tokens_delta`).
+- `skills[].skillFileUsage` (also mirrored as `benchmark.skill_files`) reports `available`, `opened` (`path`, `open_count`, `case_ids`), and `never_opened` for files shipped in the skill directory.
 - `skills[].trials` (with `--trials <n>`, `n` above 1) is the content of `trials.json`: per case `errored_trials`, `failed_trials` and `assertions[]` (`passed_trials`, `graded_trials`, `flaky`), plus `delta` (`per_trial`, `median`, `min`, `max`, `spread`, `measurable`) with `--compare`. `skills[].cases[]` holds the first trial. `summary.failedTrials` counts trials with a hard failure or a crash.
 - `skills[].sync` (with `--stamp`) is `{ "stamped": true, "path" }` or `{ "stamped": false, "reason" }`.
 

@@ -43,10 +43,10 @@ test("scored judge falls back to the boolean verdict when no score is returned",
   assert.match(r.evidence, /no score returned/);
 });
 
-test("gradeEvalCase passes sparse rubrics only for the scored slots", async () => {
+test("gradeEvalCase passes a rubric only for the scored judge call when un-batched", async () => {
   const seen = [];
   const judge = async (input) => {
-    seen.push(input.rubrics);
+    seen.push({ assertions: input.assertions, rubrics: input.rubrics });
     return { results: input.assertions.map(() => ({ passed: true, evidence: "e", score: 5 })) };
   };
   const mixed = {
@@ -58,8 +58,9 @@ test("gradeEvalCase passes sparse rubrics only for the scored slots", async () =
     ],
   };
   await gradeEvalCase({ case: mixed, workspaceDir: ".", assistantText: "x", judge });
-  // Only the second assertion (batch index 1) is scored.
-  assert.deepEqual(seen[0], [{ index: 1, scaleMax: 5 }]);
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].rubrics, undefined);
+  assert.deepEqual(seen[1].rubrics, [{ index: 0, scaleMax: 5 }]);
 });
 
 test("buildJudgePrompt marks scored assertions and instructs a 1-N score", () => {

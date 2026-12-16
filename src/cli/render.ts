@@ -27,10 +27,24 @@ export function formatRunEvalsResult(result: RunEvalsCommandResult, options: Cli
     lines.push("", `${skill.skillName}  →  ${skill.outputDir}`);
     if (skill.benchmark) {
       lines.push(`  Benchmark delta: ${formatSignedFractionPercent(skill.benchmark.summary.delta)} (${skill.benchmarkPath})`);
+      const b = skill.benchmark.summary;
+      if (b.cost_delta_usd !== undefined || b.duration_delta_ms !== undefined || b.tokens_delta !== undefined) {
+        const costPart = b.cost_delta_usd !== undefined ? `cost ${b.cost_delta_usd >= 0 ? "+" : "-"}$${Math.abs(b.cost_delta_usd).toFixed(4)}` : null;
+        const durationPart = b.duration_delta_ms !== undefined ? `time ${b.duration_delta_ms >= 0 ? "+" : ""}${b.duration_delta_ms}ms` : null;
+        const tokensPart = b.tokens_delta !== undefined ? `tokens ${b.tokens_delta >= 0 ? "+" : ""}${b.tokens_delta}` : null;
+        lines.push(`  Cost/latency delta: ${[costPart, durationPart, tokensPart].filter(Boolean).join(", ")}`);
+      }
       const { assertions_passing_in_both: inBoth, assertions_compared: compared } = skill.benchmark.summary;
       if (inBoth > 0) {
         lines.push(`  ${inBoth} of ${compared} assertions passed without the skill too, so they do not show the skill helped.`);
       }
+    }
+    if (skill.skillFileUsage && skill.skillFileUsage.available.length > 0) {
+      const openedCount = skill.skillFileUsage.opened.length;
+      const totalFiles = skill.skillFileUsage.available.length;
+      const never = skill.skillFileUsage.never_opened;
+      const suffix = never.length > 0 ? ` (never opened: ${never.slice(0, 5).join(", ")}${never.length > 5 ? `, … +${never.length - 5}` : ""})` : "";
+      lines.push(`  Skill files opened: ${openedCount}/${totalFiles}${suffix}`);
     }
     if (skill.trials) {
       lines.push(...formatTrials(skill.trials, skill.trialsPath));

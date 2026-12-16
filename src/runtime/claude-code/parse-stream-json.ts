@@ -178,7 +178,12 @@ function absorbToolUses(
   toolCalls: PiSessionTelemetryToolCall[],
   nextId: () => string,
 ): void {
-  const blocks = Array.isArray(record.content) ? record.content : [];
+  const message = asRecord(record.message);
+  const blocks = Array.isArray(record.content)
+    ? record.content
+    : Array.isArray(message?.content)
+      ? message.content
+      : [];
   for (const part of blocks) {
     const block = asRecord(part);
     if (!block) {
