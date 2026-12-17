@@ -1,3 +1,9 @@
+## [0.31.1](https://github.com/andysolomon/arc-skill-eval/compare/v0.31.0...v0.31.1) (2026-12-17)
+
+### Bug Fixes
+
+* **runtime:** preserve agent-created skills, capture Claude cost, track Skill/Bash usage, and isolate Pi packages ([1f9e2d5](https://github.com/andysolomon/arc-skill-eval/commit/1f9e2d51713eed353ff59055cae2ce06f0c65d5a))
+
 ## [0.31.0](https://github.com/andysolomon/arc-skill-eval/compare/v0.30.0...v0.31.0) (2026-12-16)
 
 ### Features
