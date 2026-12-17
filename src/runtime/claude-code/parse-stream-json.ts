@@ -7,6 +7,7 @@ export interface ParsedClaudeStreamJson {
   toolCalls: PiSessionTelemetryToolCall[];
   inputTokens: number;
   outputTokens: number;
+  estimatedCostUsd?: number;
   parseErrors: string[];
   sessionId: string;
 }
@@ -29,6 +30,7 @@ export function parseClaudeStreamJson(stdout: string, fallbackSessionId: string)
   let sessionId = fallbackSessionId;
   let inputTokens = 0;
   let outputTokens = 0;
+  let estimatedCostUsd: number | undefined;
   let toolCallCounter = 0;
   const textChunks: string[] = [];
 
@@ -58,6 +60,10 @@ export function parseClaudeStreamJson(stdout: string, fallbackSessionId: string)
       inputTokens = Math.max(inputTokens, input);
       outputTokens = Math.max(outputTokens, output);
     });
+    const topCost = numberField(record, ["total_cost_usd", "cost_usd", "costUsd"]);
+    if (topCost !== null && topCost >= 0) {
+      estimatedCostUsd = estimatedCostUsd === undefined ? topCost : Math.max(estimatedCostUsd, topCost);
+    }
 
     const type = typeof record.type === "string" ? record.type : undefined;
 
@@ -126,6 +132,7 @@ export function parseClaudeStreamJson(stdout: string, fallbackSessionId: string)
     toolCalls,
     inputTokens,
     outputTokens,
+    ...(estimatedCostUsd !== undefined ? { estimatedCostUsd } : {}),
     parseErrors,
     sessionId,
   };

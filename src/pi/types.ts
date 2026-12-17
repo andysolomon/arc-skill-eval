@@ -299,6 +299,8 @@ export interface PiSdkCaseRunResult {
   usage: PiSdkUsageMetrics;
   contextManifest: ContextManifestJson;
   telemetry: PiSessionTelemetrySnapshot | null;
+  /** Workspace-relative paths staged by the harness (excluded from copied `outputs/`). */
+  stagedSkillPaths?: string[];
   cleanup: () => Promise<PiSdkCaseCleanupResult>;
 }
 

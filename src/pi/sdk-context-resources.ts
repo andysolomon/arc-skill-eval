@@ -40,10 +40,14 @@ export async function createPiSdkResourceLoader(options: {
   contextMode: EvalContextMode;
 }): Promise<{ resourceLoader: ResourceLoader; contextManifest: ContextManifestJson }> {
   const ambientEnabled = options.contextMode === "ambient";
+  if (!ambientEnabled) {
+    options.settingsManager.applyOverrides({ packages: [] });
+  }
   const baseLoader = new DefaultResourceLoader({
     cwd: options.workspaceDir,
     agentDir: options.agentDir,
     settingsManager: options.settingsManager,
+    packageCommandOutput: "capture",
     noExtensions: !ambientEnabled,
     extensionFactories: [createPiSessionTelemetryObserverExtension({
       skillFiles: options.skillFiles,

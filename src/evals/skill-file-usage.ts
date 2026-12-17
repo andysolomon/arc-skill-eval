@@ -29,15 +29,23 @@ export async function computeSkillFileUsage(options: {
     const trace = await readTraceQuietly(tracePath);
     if (!trace) continue;
 
-    const candidatePaths = extractReadPathsFromTrace(trace);
+    const candidatePaths = extractReadPathsFromTrace(trace, {
+      skillRoot,
+      skillFolderName,
+      skillName: options.skillName,
+      available,
+      availableSet,
+    });
     for (const rawPath of candidatePaths) {
-      const matched = matchSkillRelativePath(rawPath, {
-        skillRoot,
-        skillFolderName,
-        skillName: options.skillName,
-        available,
-        availableSet,
-      });
+      const matched = availableSet.has(rawPath)
+        ? rawPath
+        : matchSkillRelativePath(rawPath, {
+            skillRoot,
+            skillFolderName,
+            skillName: options.skillName,
+            available,
+            availableSet,
+          });
       if (!matched) continue;
       const entry = counts.get(matched) ?? { openCount: 0, caseIds: new Set<string>() };
       entry.openCount += 1;
@@ -97,9 +105,20 @@ async function readTraceQuietly(tracePath: string): Promise<EvalTrace | null> {
   }
 }
 
-function extractReadPathsFromTrace(trace: EvalTrace): string[] {
+function extractReadPathsFromTrace(
+  trace: EvalTrace,
+  context: {
+    skillRoot: string;
+    skillFolderName: string;
+    skillName: string;
+    available: string[];
+    availableSet: Set<string>;
+  },
+): string[] {
   const paths: string[] = [];
   const seenToolCallIds = new Set<string>();
+  const folderNames = Array.from(new Set([context.skillFolderName, context.skillName].filter(Boolean)));
+  const skillRootPosix = context.skillRoot.replaceAll("\\", "/").replace(/\/+$/u, "");
 
   for (const read of trace.observations?.skillReads ?? []) {
     if (read.absolutePath) paths.push(read.absolutePath);
@@ -109,12 +128,67 @@ function extractReadPathsFromTrace(trace: EvalTrace): string[] {
 
   for (const call of trace.observations?.toolCalls ?? []) {
     if (call.toolCallId && seenToolCallIds.has(call.toolCallId)) continue;
-    if (!READ_TOOL_NAMES.has(call.toolName.toLowerCase())) continue;
+    const toolLower = call.toolName.toLowerCase();
+
+    if (toolLower === "skill") {
+      const invokedSkill = extractSkillNameFromInputSummary(call.inputSummary);
+      if (invokedSkill && folderNames.includes(invokedSkill) && context.availableSet.has("SKILL.md")) {
+        paths.push("SKILL.md");
+      }
+      continue;
+    }
+
+    if (!READ_TOOL_NAMES.has(toolLower)) continue;
     const extracted = extractPathFromInputSummary(call.inputSummary);
     if (extracted) paths.push(extracted);
   }
 
+  // Also detect skill files accessed via Bash commands (e.g. `cat .claude/skills/<name>/references/tla.md`).
+  for (const command of trace.observations?.bashCommands ?? []) {
+    const normalizedCmd = command.replaceAll("\\", "/");
+    for (const relPath of context.available) {
+      const prefixes = [skillRootPosix, ...folderNames];
+      if (prefixes.some((prefix) => commandReferencesSkillFile(normalizedCmd, prefix, relPath))) {
+        paths.push(relPath);
+      }
+    }
+  }
+
   return paths;
+}
+
+function extractSkillNameFromInputSummary(summary: string | undefined): string | null {
+  if (!summary) return null;
+  const trimmed = summary.trim();
+  if (trimmed.length === 0) return null;
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+      for (const key of ["skill", "name", "skillName"]) {
+        if (typeof parsed[key] === "string" && parsed[key].trim().length > 0) {
+          return parsed[key].trim();
+        }
+      }
+    } catch {
+      // Fall through.
+    }
+  }
+  return trimmed;
+}
+
+function commandReferencesSkillFile(normalizedCmd: string, prefix: string, relPath: string): boolean {
+  const needle = `${prefix}/${relPath}`;
+  let idx = normalizedCmd.indexOf(needle);
+  while (idx >= 0) {
+    const before = idx === 0 ? "" : normalizedCmd[idx - 1]!;
+    const afterIdx = idx + needle.length;
+    const after = afterIdx >= normalizedCmd.length ? "" : normalizedCmd[afterIdx]!;
+    const validBefore = before === "" || /[\s"'`=/(:;]/u.test(before);
+    const validAfter = after === "" || /[\s"'`),;:|\n\r]/u.test(after);
+    if (validBefore && validAfter) return true;
+    idx = normalizedCmd.indexOf(needle, idx + 1);
+  }
+  return false;
 }
 
 function extractPathFromInputSummary(summary: string | undefined): string | null {
