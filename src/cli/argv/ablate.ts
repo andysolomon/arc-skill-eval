@@ -14,6 +14,8 @@ export function parseAblateCommandArgs(args: string[]) {
   let runtime: string | undefined;
   let replayFixture: string | undefined;
   let sandbox: SandboxMode | undefined;
+  let forceSandbox = false;
+  let keepWorkspace = false;
   let trials: number | undefined;
   let concurrency: number | undefined;
   let caseTimeoutMs: number | undefined;
@@ -96,6 +98,16 @@ export function parseAblateCommandArgs(args: string[]) {
       continue;
     }
 
+    if (arg === "--force-sandbox") {
+      forceSandbox = true;
+      continue;
+    }
+
+    if (arg === "--keep-workspace") {
+      keepWorkspace = true;
+      continue;
+    }
+
     if (arg === "--trials" || arg.startsWith("--trials=")) {
       const parsed = readFlagValue(arg, args[index + 1]);
       const value = Number(parsed.value);
@@ -148,6 +160,9 @@ export function parseAblateCommandArgs(args: string[]) {
   if (replayFixture && runtime !== "replay") {
     throw new CliUsageError("--replay-fixture can only be used with --runtime replay.");
   }
+  if (forceSandbox && sandbox === undefined) {
+    throw new CliUsageError("--force-sandbox requires --sandbox <none|just-bash>.");
+  }
 
   return {
     skillDir,
@@ -160,6 +175,8 @@ export function parseAblateCommandArgs(args: string[]) {
     runtime,
     replayFixture,
     sandbox,
+    forceSandbox,
+    keepWorkspace,
     trials,
     concurrency,
     caseTimeoutMs,

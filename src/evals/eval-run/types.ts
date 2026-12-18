@@ -39,7 +39,24 @@ export interface EvalRunOptions {
   attachSkill?: boolean;
   extraSkillPaths?: string[];
   contextMode?: EvalContextMode;
+  /**
+   * Sandbox for cases that declare neither `sandbox` nor `sandboxMocks`.
+   * A case's own sandbox and mocks are used instead, unless {@link forceSandbox}
+   * is set.
+   */
   sandbox?: SandboxMode;
+  /**
+   * Replace every case sandbox with {@link sandbox}. The run prints a warning.
+   * Requires {@link sandbox}; ignored when it is absent.
+   */
+  forceSandbox?: boolean;
+  /**
+   * Leave each case's private temp directory on disk after the case, including
+   * sibling files created next to the workspace. The default removes them.
+   */
+  keepWorkspace?: boolean;
+  /** Receives safety warnings (sandbox override, dropped mocks, kept temp dirs). */
+  warn?: (message: string) => void;
   observabilitySinks?: ObservabilitySink[];
   createSession?: PiSdkSessionFactory;
   judge?: LlmJudgeFn;

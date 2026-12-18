@@ -51,15 +51,17 @@ export interface EvalCase {
   files?: string[];
   assertions?: EvalAssertion[];
   /**
-   * Execution isolation for this case. Defaults to `"none"` (the
-   * temp-workspace runner). `"just-bash"` runs the case inside an
-   * in-process virtual bash sandbox.
+   * Execution isolation for this case. Omitted, the run-level `--sandbox`
+   * flag applies (default `"none"`). A declared value is always used, and
+   * declaring {@link sandboxMocks} without this field selects `"just-bash"`.
+   * `"just-bash"` runs the case inside an in-process virtual bash sandbox.
    */
   sandbox?: SandboxMode;
   /**
    * Deterministic mocks for external commands (e.g. `npm`, `npx`,
-   * `git`) when running under the `just-bash` sandbox. Ignored when
-   * `sandbox` is not `"just-bash"`.
+   * `git`) under the `just-bash` sandbox. Declaring mocks without
+   * {@link sandbox} selects `just-bash` so the mocks are not dropped.
+   * They do not run when the resolved sandbox is not `"just-bash"`.
    */
   sandboxMocks?: SandboxCommandMock[];
   /** Optional metadata for filtering/reporting. */
@@ -115,6 +117,12 @@ export interface OutputAssertion extends BaseAssertion {
   pattern?: string;
   flags?: string;
   expected?: string;
+  /**
+   * Which assistant text to grade. `"reply"` (default) is the final assistant
+   * message. `"transcript"` is every assistant text block, including commentary
+   * between tool calls.
+   */
+  target?: "reply" | "transcript";
   /**
    * Scored judge (judge method only). When set, the judge rates the output on a
    * `1..scaleMax` rubric and the assertion passes iff `score >= threshold`
@@ -181,14 +189,15 @@ export interface FileAbsentAssertion {
 
 /**
  * Passes iff `pattern` matches `target`. `target` defaults to
- * `"assistant-text"` (the final assistant message). Can also target a
- * file path read from the case workspace.
+ * `"assistant-text"` (the final assistant message). `"transcript"` matches
+ * every assistant text block, including commentary between tool calls.
+ * `{ file }` reads that path from the case workspace.
  */
 export interface RegexMatchAssertion {
   type: "regex-match";
   pattern: string;
   flags?: string;
-  target?: "assistant-text" | { file: string };
+  target?: "assistant-text" | "transcript" | { file: string };
 }
 
 /** Passes iff the file at `path` parses as JSON. */

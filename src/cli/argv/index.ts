@@ -51,7 +51,7 @@ const GENERAL_NOTES = [
 const COMMAND_HELP: Record<CliCommandName, CommandHelp> = {
   run: {
     usage:
-      "run <skill-dir-or-repo> [--skill <name>]... [--case <id>]... [--runtime pi-sdk|codex|claude-code|cursor-agent|copilot|replay] [--replay-fixture <path>] [--model <provider/model[:thinking]>] [--judge-model <provider/model[:thinking]>] [--agent-dir <path>] [--output-dir <path>] [--iteration <name>] [--extra-skill <path>]... [--context-mode isolated|ambient] [--sandbox none|just-bash] [--case-timeout <seconds>] [--concurrency <n>] [--trials <n>] [--compare] [--strict] [--stamp] [--laminar] [--json]",
+      "run <skill-dir-or-repo> [--skill <name>]... [--case <id>]... [--runtime pi-sdk|codex|claude-code|cursor-agent|copilot|replay] [--replay-fixture <path>] [--model <provider/model[:thinking]>] [--judge-model <provider/model[:thinking]>] [--agent-dir <path>] [--output-dir <path>] [--iteration <name>] [--extra-skill <path>]... [--context-mode isolated|ambient] [--sandbox none|just-bash] [--force-sandbox] [--keep-workspace] [--case-timeout <seconds>] [--concurrency <n>] [--trials <n>] [--compare] [--strict] [--stamp] [--laminar] [--json]",
     notes: [
       SKILL_DIR_OR_REPO_NOTE,
       "run writes assistant.md, outputs/, timing.json, grading.json and observability files for each case under <skillDir>/evals-runs/<runId>/eval-<id>/. --output-dir changes that location.",
@@ -61,7 +61,9 @@ const COMMAND_HELP: Record<CliCommandName, CommandHelp> = {
       "--compare runs each case once with the skill and once without it, and writes benchmark.json.",
       "--extra-skill loads a distractor or conflicting skill into every variant.",
       "--context-mode ambient loads Pi's normal ambient resources. The default is isolated.",
-      "--sandbox just-bash runs eligible cases in an isolated just-bash environment and overrides each case's `sandbox` field. The default is none, which runs each case in a temporary workspace.",
+      "--sandbox none|just-bash is the sandbox for cases that do not declare one (and do not declare sandboxMocks). It does not override a case's sandbox or sandboxMocks. The default is none: a private temporary workspace on the host. A case that declares sandboxMocks and omits sandbox runs in just-bash so those mocks are not dropped.",
+      "--force-sandbox overrides every case sandbox with the --sandbox value and prints a warning. It requires --sandbox. Command mocks do not run when the forced sandbox is not just-bash, so those commands hit the host.",
+      "--keep-workspace leaves each case's private temp directory on disk after the run, including files created next to the workspace such as a bare git remote. The default deletes that directory.",
       "--case-timeout <seconds> stops a case whose agent runs longer than that and records the case as an error.",
       "--concurrency <n> runs up to n cases at once (default 1). Results keep evals.json order.",
       "--trials <n> runs every case n times (default 1) and writes trials.json. It lists each assertion that passed in some trials and failed in others, and with --compare it gives the median delta and its spread across trials. A delta no larger than its spread is not a measured difference. A hard failure in any trial fails the run. Later trials write under trial-<k>/ in the run directory.",
@@ -86,9 +88,10 @@ const COMMAND_HELP: Record<CliCommandName, CommandHelp> = {
   },
   ablate: {
     usage:
-      "ablate <skill-dir> --config <ablation.json> [--case <id>]... [--runtime pi-sdk|codex|claude-code|cursor-agent|copilot|replay] [--replay-fixture <path>] [--model <provider/model[:thinking]>] [--judge-model <provider/model[:thinking]>] [--agent-dir <path>] [--output-dir <path>] [--sandbox none|just-bash] [--trials <n>] [--concurrency <n>] [--case-timeout <seconds>] [--json]",
+      "ablate <skill-dir> --config <ablation.json> [--case <id>]... [--runtime pi-sdk|codex|claude-code|cursor-agent|copilot|replay] [--replay-fixture <path>] [--model <provider/model[:thinking]>] [--judge-model <provider/model[:thinking]>] [--agent-dir <path>] [--output-dir <path>] [--sandbox none|just-bash] [--force-sandbox] [--keep-workspace] [--trials <n>] [--concurrency <n>] [--case-timeout <seconds>] [--json]",
     notes: [
       "ablate runs isolated file-set conditions declared in <ablation.json>, locks preregistration.json before running, scores pass rate, cost and latency with uncertainty across trials, detects ceiling suites, and writes ablation.json.",
+      "--sandbox, --force-sandbox, and --keep-workspace mean the same thing as on run.",
       MODEL_NOTE,
     ],
   },
