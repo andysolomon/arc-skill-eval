@@ -1,0 +1,317 @@
+{
+  "kind": "tla",
+  "promise": "When you stop a run on the web Run page, the daemon is told to stop it, and the page only ever shows the run you started last, with a result that says what the daemon did.",
+  "harm": "A run you stopped keeps calling models you pay for, or the page shows another run's cases or a pass that did not happen.",
+  "spec": "WebRun.tla",
+  "constants": [
+    "MaxAttempts = 2",
+    "MaxDrops = 1",
+    "MaxProgress = 1"
+  ],
+  "invariants": [
+    "TypeOK",
+    "StopReachesDaemon",
+    "ShowsItsOwnRun",
+    "ResultIsTrue"
+  ],
+  "temporal": [
+    "Settles"
+  ],
+  "reaches": [
+    "tag = \"Idle\" /\\ \\E r \\in Runs : status[r] = \"running\" /\\ r \\in okReplies",
+    "\\E r \\in Runs : aborted[r] /\\ status[r] = \"completed\"",
+    "tag = \"Done\" /\\ drops = 1",
+    "tag = \"Streaming\" /\\ runId = 2 /\\ status[1] = \"running\"",
+    "tag = \"Failed\"",
+    "tag = \"Starting\" /\\ attempt = 2 /\\ 1 \\in okReplies"
+  ],
+  "bounds": "Two runs started from one tab, one dropped socket, one progress frame per run: every order of clicks, replies, DELETEs, frames and run endings. The Run button is disabled in the model after the second start.",
+  "assumptions": [
+    "Foldkit restarts the socket subscription in microtasks after update publishes the model (node_modules/foldkit/dist/runtime/runtime.js publishUnsafe, browserScheduler.js queueMicrotask), so no network event reaches update between a page step and the socket following it.",
+    "The page and the daemon talk over loopback: a request or reply the daemon sent is not lost unless the daemon dies, and a dead daemon has no runs to stop. A POST that never reaches a daemon is DaemonRejects.",
+    "Every run ends in the end: runEvalsCommand settles after its cases or their timeouts. Settles rests on this, and on every reply and frame being handled."
+  ],
+  "notCovered": [
+    "Reloading or closing the tab while a run is going: the page forgets the run and nothing stops it. The model has one page that lives for the whole run.",
+    "Two tabs, or the CLI or TUI, running against the same daemon.",
+    "A request or reply lost on a network that is not loopback, and a DELETE the daemon never receives: DeleteRun ignores its own failure, so such a run would go on.",
+    "How long a run takes to stop after its abort: the bridge's runEvalsCommand ends at once, and the real one ends when the case in flight notices the signal.",
+    "The spinner, the elapsed clock, the alert text, SaveLastRunId, and the numbers inside a result; only which run the rows and result came from.",
+    "The browser's own WebSocket and Foldkit's stream runtime: the bridge plays the socket and reads the subscription's dependencies, as the first assumption describes."
+  ],
+  "map": [
+    {
+      "model": "ClickRun",
+      "code": "web/src/page/run/update.ts",
+      "anchor": "Idle: () => startRun(model, context),"
+    },
+    {
+      "model": "ClickRun",
+      "code": "web/src/page/run/command.ts",
+      "anchor": "export const StartRun = Command.define('StartRun', {"
+    },
+    {
+      "model": "ClickStopStarting",
+      "code": "web/src/page/run/update.ts",
+      "anchor": "Starting: () => ({ model: modifyFields(model, { run: () => RunState.Idle() }) }),"
+    },
+    {
+      "model": "ClickStopStreaming",
+      "code": "web/src/page/run/update.ts",
+      "anchor": "commands: [DeleteRun({ runId })],"
+    },
+    {
+      "model": "ClickStopStreaming",
+      "code": "web/src/page/run/command.ts",
+      "anchor": "export const DeleteRun = Command.define('DeleteRun', {"
+    },
+    {
+      "model": "ClickClear",
+      "code": "web/src/page/run/update.ts",
+      "anchor": "Done: () => ({ model: modifyFields(model, { run: () => RunState.Idle() }) }),"
+    },
+    {
+      "model": "StartSucceeded",
+      "code": "web/src/page/run/update.ts",
+      "anchor": "const acceptRun = ("
+    },
+    {
+      "model": "StartFailed",
+      "code": "web/src/page/run/update.ts",
+      "anchor": "const failRun = (model: Model, attempt: number, error: string)"
+    },
+    {
+      "model": "Receive",
+      "code": "web/src/page/run/update.ts",
+      "anchor": "const receiveRunEvent = ("
+    },
+    {
+      "model": "Receive",
+      "code": "web/src/page/run/lifecycle.ts",
+      "anchor": "export const applyEvent = ("
+    },
+    {
+      "model": "Receive",
+      "code": "web/src/page/run/runEvent.ts",
+      "anchor": "export const parseRunEvent = (data: string)"
+    },
+    {
+      "model": "Connect",
+      "code": "web/daemon/src/ws.mjs",
+      "anchor": "export function subscribe(socket, runId) {"
+    },
+    {
+      "model": "Connect",
+      "code": "web/src/page/run/subscription.ts",
+      "anchor": "const socketEvents = (url: string)"
+    },
+    {
+      "model": "DropSocket",
+      "code": "web/src/page/run/subscription.ts",
+      "anchor": "Stream.forever,"
+    },
+    {
+      "model": "DaemonStarts",
+      "code": "web/daemon/src/routes/runs.mjs",
+      "anchor": "startRun(runId, options);"
+    },
+    {
+      "model": "DaemonStarts",
+      "code": "web/daemon/src/runner.mjs",
+      "anchor": "export function startRun(runId, request) {"
+    },
+    {
+      "model": "DaemonStarts",
+      "code": "web/daemon/src/state.mjs",
+      "anchor": "export function createRun({ workspaceRoot, options }) {"
+    },
+    {
+      "model": "DaemonRejects",
+      "code": "web/daemon/src/routes/runs.mjs",
+      "anchor": "context.sendJson(response, 400, { error: error.message });"
+    },
+    {
+      "model": "Progress",
+      "code": "web/daemon/src/runner.mjs",
+      "anchor": "const onProgress = (event) => {"
+    },
+    {
+      "model": "Progress",
+      "code": "web/daemon/src/state.mjs",
+      "anchor": "export function updateCase(runId, row) {"
+    },
+    {
+      "model": "Finish",
+      "code": "web/daemon/src/runner.mjs",
+      "anchor": "completeRun(runId, summarize(result, request.compare));"
+    },
+    {
+      "model": "Finish",
+      "code": "web/daemon/src/state.mjs",
+      "anchor": "function finish(runId, status, frame, fields = {}) {"
+    },
+    {
+      "model": "DeleteArrives",
+      "code": "web/daemon/src/routes/runs.mjs",
+      "anchor": "const cancelling = abortRun(runId);"
+    },
+    {
+      "model": "DeleteArrives",
+      "code": "web/daemon/src/runner.mjs",
+      "anchor": "export function abortRun(runId) {"
+    }
+  ],
+  "covers": [
+    "web/src/page/run/model.ts",
+    "web/src/page/run/message.ts",
+    "web/src/page/run/composer.ts",
+    "web/daemon/src/workspaces.mjs",
+    "web/daemon/src/model-selection.mjs",
+    "web/src/app/context.ts"
+  ],
+  "bridge": "bridge.mjs",
+  "breaks": [
+    {
+      "name": "a dropped socket counts twice",
+      "in": "spec",
+      "find": "drops' = drops + 1",
+      "replace": "drops' = drops + 2",
+      "fails": "TypeOK"
+    },
+    {
+      "name": "Stop while streaming sends no DELETE",
+      "in": "spec",
+      "find": "  /\\ deletes' = deletes \\cup {runId}",
+      "replace": "  /\\ deletes' = deletes",
+      "fails": "StopReachesDaemon"
+    },
+    {
+      "name": "the page accepts a reply for any attempt",
+      "in": "spec",
+      "find": "IF tag = \"Starting\" /\\ attempt = a\n       THEN /\\ tag' = \"Streaming\"",
+      "replace": "IF tag = \"Starting\"\n       THEN /\\ tag' = \"Streaming\"",
+      "fails": "ShowsItsOwnRun"
+    },
+    {
+      "name": "a failed run shows as done",
+      "in": "spec",
+      "find": "tag' = \"Failed\" /\\ runId' = runId",
+      "replace": "tag' = \"Done\" /\\ runId' = runId",
+      "fails": "ResultIsTrue"
+    },
+    {
+      "name": "the page ignores run.failed",
+      "in": "spec",
+      "find": "tag' = \"Failed\" /\\ runId' = runId /\\ rows' = rows /\\ Unsubscribe",
+      "replace": "wire' = Tail(wire) /\\ UNCHANGED <<tag, runId, rows, sock, sockState>>",
+      "fails": "Settles"
+    },
+    {
+      "name": "a late reply after Stop is not deleted",
+      "in": "web/src/page/run/update.ts",
+      "find": "return { model, commands: [DeleteRun({ runId: accepted.runId })] };",
+      "replace": "return { model };",
+      "fails": "bridge"
+    },
+    {
+      "name": "the page accepts a reply for an older attempt",
+      "in": "web/src/page/run/update.ts",
+      "find": "if (run._tag === 'Starting' && run.attempt === accepted.attempt) {",
+      "replace": "if (run._tag === 'Starting') {",
+      "fails": "bridge"
+    },
+    {
+      "name": "Stop while streaming forgets DeleteRun",
+      "in": "web/src/page/run/update.ts",
+      "find": "commands: [DeleteRun({ runId })],",
+      "replace": "commands: [],",
+      "fails": "bridge"
+    },
+    {
+      "name": "DeleteRun sends the wrong method",
+      "in": "web/src/page/run/command.ts",
+      "find": "{ method: 'DELETE' }",
+      "replace": "{ method: 'POST' }",
+      "fails": "bridge"
+    },
+    {
+      "name": "StartRun ignores the socket URL the daemon gave",
+      "in": "web/src/page/run/command.ts",
+      "find": "socketUrl: toSocketUrl(maybeWsUrl.value)",
+      "replace": "socketUrl: toSocketUrl(`${DAEMON_RUNS_URL}/latest`)",
+      "fails": "bridge"
+    },
+    {
+      "name": "a reconnect to a completed run never finishes",
+      "in": "web/src/page/run/lifecycle.ts",
+      "find": "Option.contains(maybeStatus, 'completed') && Option.isSome(maybeSnapshotRunId)",
+      "replace": "false",
+      "fails": "bridge"
+    },
+    {
+      "name": "run.failed is misspelled",
+      "in": "web/src/page/run/runEvent.ts",
+      "find": "case 'run.failed':",
+      "replace": "case 'run.fail':",
+      "fails": "bridge"
+    },
+    {
+      "name": "the socket stays subscribed while the next run starts",
+      "in": "web/src/page/run/subscription.ts",
+      "find": "maybeSocketUrl: model.run._tag === 'Streaming' ? Option.some(model.run.socketUrl) : Option.none(),",
+      "replace": "maybeSocketUrl: model.run._tag === 'Streaming' || model.run._tag === 'Starting' ? Option.some(String(model.run.socketUrl)) : Option.none(),",
+      "fails": "bridge"
+    },
+    {
+      "name": "subscribe leaves out the end frame of a finished run",
+      "in": "web/daemon/src/ws.mjs",
+      "find": "  if (run.terminalFrame) {\n    sendJson(socket, run.terminalFrame);\n  }",
+      "replace": "",
+      "fails": "bridge"
+    },
+    {
+      "name": "DELETE /runs/<id> does not abort",
+      "in": "web/daemon/src/routes/runs.mjs",
+      "find": "const cancelling = abortRun(runId);",
+      "replace": "const cancelling = getRun(runId).status === \"running\";",
+      "fails": "bridge"
+    },
+    {
+      "name": "abortRun forgets to abort",
+      "in": "web/daemon/src/runner.mjs",
+      "find": "  controller.abort();\n  return true;",
+      "replace": "  return true;",
+      "fails": "bridge"
+    },
+    {
+      "name": "a cancelled run is reported as failed",
+      "in": "web/daemon/src/runner.mjs",
+      "find": "if (error instanceof EvalRunCancelledError || controller.signal.aborted) {",
+      "replace": "if (false) {",
+      "fails": "bridge"
+    },
+    {
+      "name": "a run can end twice",
+      "in": "web/daemon/src/state.mjs",
+      "find": "  if (!run || run.status !== \"running\") {\n    return;\n  }\n\n  run.status = status;",
+      "replace": "  if (!run) {\n    return;\n  }\n\n  run.status = status;",
+      "fails": "bridge"
+    },
+    {
+      "name": "progress after the end still reaches the page",
+      "in": "web/daemon/src/state.mjs",
+      "find": "  if (!run || run.status !== \"running\") {\n    return;\n  }\n\n  const frame",
+      "replace": "  if (!run) {\n    return;\n  }\n\n  const frame",
+      "fails": "bridge"
+    }
+  ],
+  "ignores": {
+    "web/daemon/src/access.mjs": "ws.mjs imports refusalReason for the upgrade handler, which the bridge does not run; it plays the upgrade itself.",
+    "web/daemon/src/routes/workspace.mjs": "routes/runs.mjs imports it for GET /runs, which lists runs on disk and is not a step of the model.",
+    "web/src/app/domain.ts": "the names of themes, sections and environments that AppContext lists; update reads none of them on the Run button, a reply or a frame.",
+    "web/src/persistence/db.ts": "loaded through command.ts for LoadLastRunId and SaveLastRunId, which the bridge never runs: they remember the last run id and do not touch the run.",
+    "web/src/persistence/effect.ts": "loaded through command.ts for LoadLastRunId and SaveLastRunId, which the bridge never runs.",
+    "web/src/persistence/migrations.ts": "loaded through command.ts for LoadLastRunId and SaveLastRunId, which the bridge never runs.",
+    "web/src/persistence/preferences.ts": "loaded through command.ts for LoadLastRunId and SaveLastRunId, which the bridge never runs."
+  }
+}
