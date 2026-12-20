@@ -5,6 +5,7 @@ import type { ContextManifestJson, ToolSummaryJson } from "../observability/type
 import { DEFAULT_IGNORED_DIRS, discoverEvalSkills } from "../skills/intake.js";
 import type { EvalTrace } from "../traces/types.js";
 
+import { CASE_ERROR_FILE, casePassed, type CaseErrorJson } from "./case-status.js";
 import type { BenchmarkJson, EvalsJsonFile, GradingJson, TimingJson } from "./types.js";
 
 /** @deprecated Use the assertion engine classifier for new presentation code. */
@@ -50,6 +51,8 @@ export interface LoadedCase extends LoadedCaseVariantArtifacts {
   caseDir: string;
   compare: boolean;
   delta: number | null;
+  /** Set when the case's run threw: the case failed without being graded. */
+  error?: string;
   variants?: {
     with_skill: LoadedCaseVariantArtifacts;
     without_skill: LoadedCaseVariantArtifacts;
@@ -237,6 +240,19 @@ function findBenchmarkDelta(benchmark: BenchmarkJson | null, caseId: string): nu
 }
 
 async function loadCaseFromDir(caseDir: string, benchmark: BenchmarkJson | null): Promise<LoadedCase | null> {
+  const errored = await readJsonFile<CaseErrorJson>(path.join(caseDir, CASE_ERROR_FILE));
+  if (errored !== null) {
+    return {
+      id: errored.case_id ?? stripEvalPrefix(path.basename(caseDir)),
+      caseDir,
+      compare: false,
+      delta: null,
+      ...(await loadCaseVariantArtifacts(caseDir)),
+      grading: null,
+      error: errored.message,
+    };
+  }
+
   const directGrading = await readGradingJson(caseDir);
   const caseId = directGrading?.case_id ?? stripEvalPrefix(path.basename(caseDir));
 
@@ -400,9 +416,7 @@ export function summarizeLoadedRun(cases: LoadedCase[]): LoadedRunSummary {
   let totalCost = 0;
 
   for (const loadedCase of cases) {
-    const grading = loadedCase.grading;
-    const failed = grading?.summary?.failed ?? 1;
-    if (failed === 0) passCount += 1;
+    if (casePassed(loadedCase.grading?.summary)) passCount += 1;
     else exitCode = 1;
 
     totalCost += Number(loadedCase.timing?.estimated_cost_usd ?? 0);

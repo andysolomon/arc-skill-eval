@@ -1,9 +1,9 @@
 {
-  "commit": "7f10785",
-  "uncommitted": false,
+  "commit": "73fd4e2",
+  "uncommitted": true,
   "covered": {
     "web/daemon/src/model-selection.mjs": "ab1721fe8db61511cb961ae893b54175a5e38dad450ee7560f39a780001cce07",
-    "web/daemon/src/routes/runs.mjs": "d323208e22dc85066246fa4bff654ac147f94b1cfe9f224e45da8da65c3d198a",
+    "web/daemon/src/routes/runs.mjs": "0df321b8d0cba3071ad32cb241ce2033191afa635618d2f6b137023b9218e66e",
     "web/daemon/src/runner.mjs": "35ae6f9017b4c92c8473401ff721c0ed2942cda6b33db228ce49cef6e948815b",
     "web/daemon/src/state.mjs": "1b677dea1c108dae67cc463ef6f42838415892104372fc9a67e57114b4e08c80",
     "web/daemon/src/workspaces.mjs": "f73a961a49449254735ce6abd9cbbcd1331f9724f4a073b61907df98e5b7f1f7",
@@ -18,5 +18,5 @@
     "web/src/page/run/subscription.ts": "839d81856acf6137a8febacbb2939a8d68968db6564ab7c5cf3f81a64b3fecad",
     "web/src/page/run/update.ts": "c58eb31c3f5265f4e0140650f04f86592fa36e2f717dd4454cfd8991963e7e01"
   },
-  "claim": "dd63ba08c7e0f233479f23e22b001120750b358117e19b196cb2613fd1f108f0"
+  "claim": "0f6bfb4bbe9c74e5904e8dd5f6aad7f74578bd2d4ae5a962e9d13498244ecfec"
 }

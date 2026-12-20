@@ -11,6 +11,7 @@ import {
   type LoadedRun,
   type LoadedSkill,
 } from '../evals/artifacts.js';
+import { caseVerdict } from '../evals/case-status.js';
 import type { EvalsJsonFile } from '../evals/types.js';
 import { mapAssertionResultForView } from './view-model.js';
 import type { Workspace, Skill, Case, Assertion, Run, CaseStatus, TraceInfo, ContextInfo } from './types.js';
@@ -56,12 +57,6 @@ function judgeStr(grading: LoadedCase['grading']): string {
   if (!j) return '—';
   if (typeof j === 'string') return j;
   return j.provider && j.id ? `${j.provider}/${j.id}` : '—';
-}
-
-function deriveStatus(passed: number, total: number): CaseStatus {
-  const failed = total - passed;
-  if (failed <= 0) return 'pass';
-  return passed > 0 ? 'partial' : 'fail';
 }
 
 function formatSetup(ec: EvalsJsonFile['evals'][number] | undefined): string {
@@ -215,7 +210,7 @@ function mapLoadedCase(loaded: LoadedCase, ec: EvalsJsonFile['evals'][number] | 
 
   return {
     id: caseIdOf(loaded, ec),
-    status: loaded.grading ? deriveStatus(passed, total) : 'not-run',
+    status: loaded.grading ? caseVerdict(grading?.summary ?? { passed, total }) : 'not-run',
     prompt: String(ec?.prompt ?? ''),
     expected: String(ec?.expected_output ?? ''),
     setup: formatSetup(ec),
@@ -277,7 +272,11 @@ function mapLoadedSkill(loaded: LoadedSkill, runs: LoadedRun[]): Skill {
   );
   const cases: Case[] = withLatestResults(loaded, runs).map((loadedCase) => {
     const ec = evalById.get(String(loadedCase.id));
-    if (!loadedCase.grading) return unloadedCase(ec ?? { id: String(loadedCase.id), prompt: '', expected_output: '' });
+    if (!loadedCase.grading) {
+      const base = unloadedCase(ec ?? { id: String(loadedCase.id), prompt: '', expected_output: '' });
+      // A case whose run threw was run and failed, though it has no grading.
+      return loadedCase.error !== undefined ? { ...base, status: 'fail' } : base;
+    }
     return mapCaseSafely(loadedCase, ec);
   });
 
