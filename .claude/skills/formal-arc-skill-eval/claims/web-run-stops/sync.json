@@ -1,0 +1,22 @@
+{
+  "commit": "7f10785",
+  "uncommitted": false,
+  "covered": {
+    "web/daemon/src/model-selection.mjs": "ab1721fe8db61511cb961ae893b54175a5e38dad450ee7560f39a780001cce07",
+    "web/daemon/src/routes/runs.mjs": "d323208e22dc85066246fa4bff654ac147f94b1cfe9f224e45da8da65c3d198a",
+    "web/daemon/src/runner.mjs": "35ae6f9017b4c92c8473401ff721c0ed2942cda6b33db228ce49cef6e948815b",
+    "web/daemon/src/state.mjs": "1b677dea1c108dae67cc463ef6f42838415892104372fc9a67e57114b4e08c80",
+    "web/daemon/src/workspaces.mjs": "f73a961a49449254735ce6abd9cbbcd1331f9724f4a073b61907df98e5b7f1f7",
+    "web/daemon/src/ws.mjs": "01310f3dc791d6d452eec671041218ed1bec26279a48ae32a3be3aa476940e05",
+    "web/src/app/context.ts": "846070348b1b6e00301212350ef93ea08becc13e27b3795e9167a8825da45703",
+    "web/src/page/run/command.ts": "c8f232073d54095ad19db2104279c394d1df5aa8b7e07f45bd63a965eb2adeac",
+    "web/src/page/run/composer.ts": "e3d26afdd6ea7833c98d669a293a0bf5c13ce1684a04c96e50c87cb285a675e4",
+    "web/src/page/run/lifecycle.ts": "44f96495e5544b1fa5ae1b2e025ab16f55b2a525fac3acb685df4c13c0a6e0b3",
+    "web/src/page/run/message.ts": "16b78840f999d517a19142156b335789d63adb4f9adcb91f2d73d9d41383e2ff",
+    "web/src/page/run/model.ts": "87a53a00298f51286627bd564e148a3a72eb60fdc25229a7c4c919ad8f97e4c3",
+    "web/src/page/run/runEvent.ts": "f2d36a29142c04f76434e939ba70601f532f79a2060fc6db515e77628eb672a1",
+    "web/src/page/run/subscription.ts": "839d81856acf6137a8febacbb2939a8d68968db6564ab7c5cf3f81a64b3fecad",
+    "web/src/page/run/update.ts": "c58eb31c3f5265f4e0140650f04f86592fa36e2f717dd4454cfd8991963e7e01"
+  },
+  "claim": "dd63ba08c7e0f233479f23e22b001120750b358117e19b196cb2613fd1f108f0"
+}

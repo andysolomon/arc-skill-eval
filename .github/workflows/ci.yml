@@ -97,3 +97,36 @@ jobs:
         with:
           name: tlc-output
           path: test-artifacts/formal/
+
+  # The claims in .claude/skills/formal-arc-skill-eval: each model is checked, compared with the
+  # real code on every walk, and each planted mistake must be caught. Fails when a claim is stale,
+  # that is when code it covers changed and nobody re-synced it (see that skill's SKILL.md).
+  formal-claims:
+    runs-on: ubuntu-latest
+    env:
+      F: .claude/skills/formal-arc-skill-eval/scripts/formal.mjs
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      # The bridge runs the web app's TypeScript with Node's type stripping.
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: install
+        run: npm ci
+
+      - name: cache TLC and Java
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/arc-formal
+          key: arc-formal-${{ hashFiles('.claude/skills/formal-arc-skill-eval/scripts/formal.mjs') }}
+
+      - name: fetch the pinned tools
+        run: node "$F" setup tla
+
+      - name: verify every claim
+        run: node "$F" verify
