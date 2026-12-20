@@ -1,3 +1,9 @@
+## [0.31.2](https://github.com/andysolomon/arc-skill-eval/compare/v0.31.1...v0.31.2) (2026-12-20)
+
+### Bug Fixes
+
+* **evals:** count a case as passed by one rule in every view ([28cbc07](https://github.com/andysolomon/arc-skill-eval/commit/28cbc07551714a2436820f3361371bce2a6666f4))
+
 ## [0.31.1](https://github.com/andysolomon/arc-skill-eval/compare/v0.31.0...v0.31.1) (2026-12-17)
 
 ### Bug Fixes
