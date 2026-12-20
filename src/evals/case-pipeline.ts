@@ -2,6 +2,7 @@ import path from "node:path";
 
 import type { ModelSelection, SandboxMode } from "../contracts/types.js";
 import { writeCaseVariantArtifacts } from "./artifacts.js";
+import { caseDirName } from "./case-status.js";
 import type { DiscoveredEvalSkill } from "./discover.js";
 import { gradeEvalCase, type LlmJudgeFn } from "./grade.js";
 import { runEvalCase } from "./run-case.js";
@@ -112,8 +113,7 @@ const defaultDependencies = {
 export async function executeCasePipeline(input: ExecuteCasePipelineInput): Promise<CaseRunArtifacts> {
   const deps = { ...defaultDependencies, ...input.dependencies };
   const { specification, execution, context } = input;
-  const caseSlug = sanitizeCaseId(specification.evalCase.id);
-  const caseDir = path.join(context.outputDir, `eval-${caseSlug}`);
+  const caseDir = path.join(context.outputDir, caseDirName(specification.evalCase.id));
 
   if (!execution.compare) {
     const attachSkill = execution.attachSkill ?? true;
@@ -298,8 +298,4 @@ export function compareVariantPassRates(withSkill: GradingJson, withoutSkill: Gr
       ? null
       : withSkillPassRate - withoutSkillPassRate,
   };
-}
-
-function sanitizeCaseId(id: string | number): string {
-  return String(id).replace(/[^A-Za-z0-9_.-]/g, "-");
 }

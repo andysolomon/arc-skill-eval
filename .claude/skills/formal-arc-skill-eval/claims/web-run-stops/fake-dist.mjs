@@ -22,3 +22,6 @@ export const parseModelSelection = () => ({ ok: true, selection: undefined });
 export const createReplayRuntimeFromFile = async () => {
   throw new Error('the bridge runs no replay fixture');
 };
+
+// The rule for whether a case passed, which the runs routes use for saved runs: the real one.
+export { CASE_ERROR_FILE, caseVerdict } from '../../../../../src/evals/case-status.ts';

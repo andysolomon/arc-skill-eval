@@ -4,6 +4,7 @@ import path from "node:path";
 import { writeJsonArtifact } from "../artifacts.js";
 
 import type { CaseRunArtifacts, VariantRunArtifacts } from "../case-pipeline.js";
+import { casePassed } from "../case-status.js";
 import type {
   BenchmarkAssertionComparison,
   BenchmarkCaseResult,
@@ -46,11 +47,8 @@ export function aggregateEvalRun(skills: SkillRunResult[]): EvalRunSummary {
         selfJudgedCases += 1;
         selfJudgeModel = { provider: judge.provider, id: judge.id };
       }
-      if (caseArtifacts.grading.summary.failed === 0 && caseArtifacts.grading.summary.total > 0) {
-        passedCases += 1;
-      } else if (caseArtifacts.grading.summary.failed > 0) {
-        failedCases += 1;
-      }
+      if (casePassed(caseArtifacts.grading.summary)) passedCases += 1;
+      else failedCases += 1;
     }
     failedCases += skill.errors.length;
     totalCases += skill.errors.length;

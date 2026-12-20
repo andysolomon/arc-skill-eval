@@ -1,6 +1,7 @@
 import { createReadStream, existsSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { CASE_ERROR_FILE, caseVerdict } from "../../../../dist/index.js";
 import { ModelRequestError, modelFromRequest } from "../model-selection.mjs";
 import { abortRun, readSuiteCases, startRun } from "../runner.mjs";
 import { createRun, getRun } from "../state.mjs";
@@ -41,25 +42,6 @@ async function readTextFile(filePath) {
   }
 }
 
-function caseStatusFromSummary(summary) {
-  if (!summary || typeof summary !== "object") {
-    return "fail";
-  }
-
-  const passed = summary.passed ?? 0;
-  const total = summary.total ?? 0;
-
-  if (passed === total) {
-    return "pass";
-  }
-
-  if (passed === 0) {
-    return "fail";
-  }
-
-  return "partial";
-}
-
 function runStatusFromCases(cases) {
   if (cases.some((testCase) => testCase.status === "fail")) {
     return "fail";
@@ -94,6 +76,17 @@ async function loadEvalPrompts(skillPath) {
 }
 
 async function parseCaseDir(caseDirPath, caseDirName, prompts) {
+  const errored = await readJsonFile(path.join(caseDirPath, CASE_ERROR_FILE));
+  if (errored && typeof errored === "object") {
+    const caseId = typeof errored.case_id === "string" ? errored.case_id : caseDirName;
+    return {
+      id: caseDirName,
+      prompt: prompts.get(caseId) ?? caseDirName,
+      status: "fail",
+      ...(typeof errored.message === "string" ? { failureEvidence: errored.message } : {}),
+    };
+  }
+
   let artifactDirPath = caseDirPath;
   let grading = await readJsonFile(path.join(artifactDirPath, "grading.json"));
   let withoutGrading = null;
@@ -115,7 +108,7 @@ async function parseCaseDir(caseDirPath, caseDirName, prompts) {
   const reviewCase = {
     id: caseDirName,
     prompt: prompts.get(caseId) ?? caseDirName,
-    status: caseStatusFromSummary(summary),
+    status: caseVerdict(summary),
   };
 
   if (typeof summary.passed === "number") {

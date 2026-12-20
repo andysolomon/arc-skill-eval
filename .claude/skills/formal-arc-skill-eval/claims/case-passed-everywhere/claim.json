@@ -1,0 +1,261 @@
+{
+  "kind": "command",
+  "promise": "Every place that shows a run counts the same cases as passed, and the same cases as not passed: the CLI's summary and exit code, the web's live run, and the same run reopened in the TUI or the web.",
+  "harm": "A suite looks green in one place and not in another, so someone trusts a result the run did not give: a case that checks nothing, or misses only a soft assertion, could show as passed in one view and failed or partial in another, and a run whose cases threw could drop out of the history.",
+  "bounds": "40 generated suites for each property, seed 7, after the suites that broke it before: one to four cases, each with up to three regex assertions on a replayed answer, written as script, intent, mustPass and severity assertions, run once by the CLI and once by the daemon. The slowest break needed 9 suites. FC_RUNS and FC_SEED change it.",
+  "run": [
+    "./run.sh"
+  ],
+  "properties": [
+    "checked_cases_agree",
+    "errored_cases_agree",
+    "empty_cases_agree",
+    "soft_misses_agree"
+  ],
+  "assumptions": [
+    "The replay runtime stands in for the agent: each case answers with a fixed text, and a case missing from the fixture throws, as a crashed agent run does. Grading, artifacts, the CLI, the daemon's runner and routes, and the TUI loader are the real code.",
+    "The TUI's live console counts as the web's live run does: run-driver.ts maps the same case-done event (passed) to a row and shows the same summary.passedCases. It is not driven, because it has no replay runtime.",
+    "The web pages show the statuses and counts the daemon sends: the browse and review pages count cases whose status is pass, over the cases the daemon lists. The daemon takes the rule from the built library (dist), as it takes its runner.",
+    "run.sh compiles the code into a scratch folder outside the repo, file by file and without type checking (npm run build checks the types), so formal.mjs cannot list the files the test loads. \"covers\" names them by source instead: all of src/evals, the CLI's run, render and exit code, the TUI loader and live driver, the replay runtime, the daemon's runner, state and run routes, and the compiler settings and lockfile."
+  ],
+  "notCovered": [
+    "Judge assertions: they need a model. Their result enters grading the same way, as passed or missed, hard or soft.",
+    "--strict, --trials, --case and comparison runs (--compare): each changes what passed means, and none is generated.",
+    "A case that times out, or a run that is cancelled.",
+    "How the TUI and the web pages draw a status: only the status and the counts they are given.",
+    "Which rule is right. The rule is in src/evals/case-status.ts: a case passes when it has at least one assertion and no hard miss, and a soft miss does not fail it. The properties check that every view applies it, not that it is right: a mistake in that function would show the same in every view."
+  ],
+  "map": [
+    {
+      "model": "the rule: a case passed",
+      "code": "src/evals/case-status.ts",
+      "anchor": "return (summary.total ?? 0) > 0 && hardFailures(summary) === 0;"
+    },
+    {
+      "model": "the grading summary: a soft miss is not a failure",
+      "code": "src/evals/grade.ts",
+      "anchor": "const softFailed = misses.filter((r) => r.soft).length;"
+    },
+    {
+      "model": "a case may have no assertions",
+      "code": "src/evals/loader.ts",
+      "anchor": "assertions: optional(list(Assertion, \"must be an array\"), \"must be an array\"),"
+    },
+    {
+      "model": "live: a case passed (the web's and the TUI's live rows)",
+      "code": "src/evals/eval-run/execute.ts",
+      "anchor": "passed: casePassed(g),"
+    },
+    {
+      "model": "live: a case that threw is reported and leaves an error record",
+      "code": "src/evals/eval-run/execute.ts",
+      "anchor": "await writeCaseError(outputDir, caseId, message).catch(() => {});"
+    },
+    {
+      "model": "CLI: cases passed and failed",
+      "code": "src/evals/eval-run/aggregate.ts",
+      "anchor": "if (casePassed(caseArtifacts.grading.summary)) passedCases += 1;"
+    },
+    {
+      "model": "CLI: the exit code",
+      "code": "src/cli/run-cli.ts",
+      "anchor": "result.summary.failedCases > 0 ||"
+    },
+    {
+      "model": "web live: a case row",
+      "code": "web/daemon/src/runner.mjs",
+      "anchor": "phase: event.passed ? \"pass\" : \"fail\","
+    },
+    {
+      "model": "web live: the run's count and exit code",
+      "code": "web/daemon/src/runner.mjs",
+      "anchor": "passed: result.summary.passedCases,"
+    },
+    {
+      "model": "reopened: the run's pass count and exit (TUI runs list)",
+      "code": "src/evals/artifacts.ts",
+      "anchor": "if (casePassed(loadedCase.grading?.summary)) passCount += 1;"
+    },
+    {
+      "model": "reopened: a case whose run threw",
+      "code": "src/evals/artifacts.ts",
+      "anchor": "const errored = await readJsonFile<CaseErrorJson>(path.join(caseDir, CASE_ERROR_FILE));"
+    },
+    {
+      "model": "TUI reopened: a case's status",
+      "code": "src/tui/load-artifacts.ts",
+      "anchor": "caseVerdict(grading?.summary ?? { passed, total })"
+    },
+    {
+      "model": "TUI reopened: a case whose run threw is failed",
+      "code": "src/tui/load-artifacts.ts",
+      "anchor": "return loadedCase.error !== undefined ? { ...base, status: 'fail' } : base;"
+    },
+    {
+      "model": "TUI reopened: the skill's pass count",
+      "code": "src/tui/load-artifacts.ts",
+      "anchor": "const passed = cases.filter((c) => c.status === 'pass').length;"
+    },
+    {
+      "model": "web reopened: a case's status",
+      "code": "web/daemon/src/routes/runs.mjs",
+      "anchor": "status: caseVerdict(summary),"
+    },
+    {
+      "model": "web reopened: a case whose run threw",
+      "code": "web/daemon/src/routes/runs.mjs",
+      "anchor": "const errored = await readJsonFile(path.join(caseDirPath, CASE_ERROR_FILE));"
+    },
+    {
+      "model": "web reopened: the run's status",
+      "code": "web/daemon/src/routes/runs.mjs",
+      "anchor": "function runStatusFromCases(cases) {"
+    }
+  ],
+  "covers": [
+    "tests/case-passed.property.mjs",
+    "src/evals",
+    "src/cli/run-cli.ts",
+    "src/cli/run-evals-command.ts",
+    "src/cli/render.ts",
+    "src/tui/load-artifacts.ts",
+    "src/tui/run-driver.ts",
+    "src/runtime/replay.ts",
+    "web/daemon/src/runner.mjs",
+    "web/daemon/src/state.mjs",
+    "web/daemon/src/routes/runs.mjs",
+    "web/daemon/src/routes/workspace.mjs",
+    "web/daemon/src/workspaces.mjs",
+    "tsconfig.json",
+    "package-lock.json"
+  ],
+  "breaks": [
+    {
+      "name": "the live run counts a case with any passing assertion as passed",
+      "in": "src/evals/eval-run/execute.ts",
+      "find": "passed: casePassed(g),",
+      "replace": "passed: g.passed > 0,",
+      "fails": "run"
+    },
+    {
+      "name": "the CLI counts a partly passing case as passed",
+      "in": "src/evals/eval-run/aggregate.ts",
+      "find": "if (casePassed(caseArtifacts.grading.summary)) passedCases += 1;",
+      "replace": "if (caseArtifacts.grading.summary.passed > 0) passedCases += 1;",
+      "fails": "run"
+    },
+    {
+      "name": "the CLI exits 0 whatever happened",
+      "in": "src/cli/run-cli.ts",
+      "find": "exitCode: failed ? 1 : 0,",
+      "replace": "exitCode: 0,",
+      "fails": "run"
+    },
+    {
+      "name": "a live web row passes when any assertion passed",
+      "in": "web/daemon/src/runner.mjs",
+      "find": "phase: event.passed ? \"pass\" : \"fail\",",
+      "replace": "phase: passed > 0 ? \"pass\" : \"fail\",",
+      "fails": "run"
+    },
+    {
+      "name": "the live web run counts assertions, not cases",
+      "in": "web/daemon/src/runner.mjs",
+      "find": "passed: result.summary.passedCases,",
+      "replace": "passed: result.summary.passedAssertions,",
+      "fails": "run"
+    },
+    {
+      "name": "a reopened run forgets to fail its exit code",
+      "in": "src/evals/artifacts.ts",
+      "find": "    if (casePassed(loadedCase.grading?.summary)) passCount += 1;\n    else exitCode = 1;",
+      "replace": "    if (casePassed(loadedCase.grading?.summary)) passCount += 1;",
+      "fails": "run"
+    },
+    {
+      "name": "the TUI marks a partly passing case as passed",
+      "in": "src/tui/load-artifacts.ts",
+      "find": "caseVerdict(grading?.summary ?? { passed, total })",
+      "replace": "(passed > 0 ? 'pass' : 'fail')",
+      "fails": "run"
+    },
+    {
+      "name": "the TUI counts partial cases as passed",
+      "in": "src/tui/load-artifacts.ts",
+      "find": "const passed = cases.filter((c) => c.status === 'pass').length;",
+      "replace": "const passed = cases.filter((c) => c.status !== 'fail').length;",
+      "fails": "run"
+    },
+    {
+      "name": "the web marks a partly passing case as passed",
+      "in": "web/daemon/src/routes/runs.mjs",
+      "find": "status: caseVerdict(summary),",
+      "replace": "status: (summary.passed ?? 0) > 0 ? \"pass\" : \"fail\",",
+      "fails": "run"
+    },
+    {
+      "name": "the web's run ignores failed cases",
+      "in": "web/daemon/src/routes/runs.mjs",
+      "find": "  if (cases.some((testCase) => testCase.status === \"fail\")) {\n    return \"fail\";\n  }\n",
+      "replace": "",
+      "fails": "run"
+    },
+    {
+      "name": "the live web run passes a run whose case threw",
+      "in": "web/daemon/src/runner.mjs",
+      "find": "const failed = result.summary.failedCases > 0 || result.summary.failedAssertions > 0;",
+      "replace": "const failed = result.summary.failedAssertions > 0;",
+      "fails": "run"
+    },
+    {
+      "name": "the CLI counts a case with no assertions as neither passed nor failed",
+      "in": "src/evals/eval-run/aggregate.ts",
+      "find": "      else failedCases += 1;",
+      "replace": "      else if (caseArtifacts.grading.summary.failed > 0) failedCases += 1;",
+      "fails": "run"
+    },
+    {
+      "name": "a reopened run passes a case with no assertions",
+      "in": "src/evals/artifacts.ts",
+      "find": "if (casePassed(loadedCase.grading?.summary)) passCount += 1;",
+      "replace": "if ((loadedCase.grading?.summary?.failed ?? 1) === 0) passCount += 1;",
+      "fails": "run"
+    },
+    {
+      "name": "the TUI counts a soft miss as a failure",
+      "in": "src/tui/load-artifacts.ts",
+      "find": "caseVerdict(grading?.summary ?? { passed, total })",
+      "replace": "caseVerdict({ passed, total })",
+      "fails": "run"
+    },
+    {
+      "name": "a case that throws leaves no record",
+      "in": "src/evals/eval-run/execute.ts",
+      "find": "    await writeCaseError(outputDir, caseId, message).catch(() => {});\n",
+      "replace": "",
+      "fails": "run"
+    },
+    {
+      "name": "the TUI leaves out a case whose run threw",
+      "in": "src/evals/artifacts.ts",
+      "find": "const errored = await readJsonFile<CaseErrorJson>(path.join(caseDir, CASE_ERROR_FILE));",
+      "replace": "const errored = null as CaseErrorJson | null;",
+      "fails": "run"
+    },
+    {
+      "name": "the web leaves out a case whose run threw",
+      "in": "web/daemon/src/routes/runs.mjs",
+      "find": "const errored = await readJsonFile(path.join(caseDirPath, CASE_ERROR_FILE));",
+      "replace": "const errored = null;",
+      "fails": "run"
+    },
+    {
+      "name": "the TUI shows a case whose run threw as not run",
+      "in": "src/tui/load-artifacts.ts",
+      "find": "return loadedCase.error !== undefined ? { ...base, status: 'fail' } : base;",
+      "replace": "return base;",
+      "fails": "run"
+    }
+  ],
+  "timeout": 600
+}

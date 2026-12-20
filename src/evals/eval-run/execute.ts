@@ -7,6 +7,7 @@ import {
   executeCasePipeline,
   type CaseRunArtifacts,
 } from "../case-pipeline.js";
+import { casePassed, writeCaseError } from "../case-status.js";
 import type { EvalCase } from "../types.js";
 import {
   EvalRunCancelledError,
@@ -171,7 +172,7 @@ async function runCase({ planned, evalCase, trial }: CaseWork, plan: EvalRunPlan
       ...trialTag,
       assertionsPassed: g.passed,
       assertionsTotal: g.total,
-      passed: g.failed === 0 && g.total > 0,
+      passed: casePassed(g),
     });
     return { kind: "done", artifacts };
   } catch (error) {
@@ -179,6 +180,7 @@ async function runCase({ planned, evalCase, trial }: CaseWork, plan: EvalRunPlan
       return { kind: "cancelled" };
     }
     const message = error instanceof Error ? error.message : String(error);
+    await writeCaseError(outputDir, caseId, message).catch(() => {});
     options.onProgress?.({ phase: "case-done", caseId, ...trialTag, passed: false, message });
     return { kind: "failed", message };
   }

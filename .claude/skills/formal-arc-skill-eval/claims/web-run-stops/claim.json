@@ -306,6 +306,7 @@
     }
   ],
   "ignores": {
+    "src/evals/case-status.ts": "routes/runs.mjs imports the pass rule through the library for GET /runs, which reads saved runs and is not a step of the model. The case-passed-everywhere claim covers it.",
     "web/daemon/src/access.mjs": "ws.mjs imports refusalReason for the upgrade handler, which the bridge does not run; it plays the upgrade itself.",
     "web/daemon/src/routes/workspace.mjs": "routes/runs.mjs imports it for GET /runs, which lists runs on disk and is not a step of the model.",
     "web/src/app/domain.ts": "the names of themes, sections and environments that AppContext lists; update reads none of them on the Run button, a reply or a frame.",
