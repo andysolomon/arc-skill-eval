@@ -1,4 +1,4 @@
-import type { ModelSelection } from "../../contracts/types.js";
+import type { ModelSelection, ThinkingLevel } from "../../contracts/types.js";
 import {
   processInvoker,
   runCliHarnessCase,
@@ -19,6 +19,18 @@ export interface CreateClaudeCodeRuntimeOptions {
   invoker?: ClaudeInvoker;
 }
 
+const CLAUDE_EFFORT_LEVELS: readonly string[] = ["low", "medium", "high", "xhigh", "max"];
+
+function claudeEffort(thinking: ThinkingLevel | undefined): string | null {
+  if (thinking === undefined) return null;
+  if (!CLAUDE_EFFORT_LEVELS.includes(thinking)) {
+    throw new Error(
+      `Claude Code has no "${thinking}" effort level. Use one of: ${CLAUDE_EFFORT_LEVELS.join(", ")}.`,
+    );
+  }
+  return thinking;
+}
+
 export function buildClaudePrintArgv(prompt: string, model?: ModelSelection | null): string[] {
   const argv = [
     "-p",
@@ -34,6 +46,10 @@ export function buildClaudePrintArgv(prompt: string, model?: ModelSelection | nu
 
   if (model?.id) {
     argv.push("--model", model.id);
+  }
+  const effort = claudeEffort(model?.thinking);
+  if (effort) {
+    argv.push("--effort", effort);
   }
 
   return argv;

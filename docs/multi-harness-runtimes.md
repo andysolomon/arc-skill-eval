@@ -85,6 +85,7 @@ arc-skill-eval run ./skills/hello-world --runtime copilot
 
 ## Harness limitations
 
+- `--model provider/id:<level>` sets the reasoning effort for `pi-sdk` and `claude-code` (`--effort low|medium|high|xhigh`). `codex`, `cursor-agent` and `copilot` still ignore the `:<level>` suffix.
 - `--sandbox just-bash` is supported only for `--runtime pi-sdk`. CLI harnesses reject other `--sandbox` values before spawn.
 - Harness process stderr is redacted/truncated in trace forensics; raw stderr is not written to `evals-runs/`.
 - A non-zero harness CLI exit code fails the eval case even when partial assistant text was parsed from stdout.
