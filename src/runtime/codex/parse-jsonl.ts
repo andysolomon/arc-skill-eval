@@ -1,10 +1,10 @@
-import type { PiSessionTelemetryToolCall } from "../../pi/types.js";
+import type { HarnessToolCall } from "../cli-harness-case.js";
 
 export interface ParsedCodexJsonl {
   assistantText: string;
   messages: unknown[];
   events: unknown[];
-  toolCalls: PiSessionTelemetryToolCall[];
+  toolCalls: HarnessToolCall[];
   inputTokens: number;
   outputTokens: number;
   parseErrors: string[];
@@ -20,7 +20,7 @@ export function parseCodexJsonl(stdout: string, fallbackSessionId: string): Pars
   const parseErrors: string[] = [];
   const events: unknown[] = [];
   const messages: unknown[] = [];
-  const toolCalls: PiSessionTelemetryToolCall[] = [];
+  const toolCalls: HarnessToolCall[] = [];
   let assistantText = "";
   let sessionId = fallbackSessionId;
   let inputTokens = 0;
@@ -188,7 +188,7 @@ function absorbItemMessage(
 
 function absorbItemToolCall(
   item: Record<string, unknown>,
-  toolCalls: PiSessionTelemetryToolCall[],
+  toolCalls: HarnessToolCall[],
   nextId: () => string,
 ): void {
   const itemType = typeof item.type === "string" ? item.type : "";
@@ -201,10 +201,8 @@ function absorbItemToolCall(
     (typeof item.name === "string" && item.name) ||
     (typeof item.tool_name === "string" && item.tool_name) ||
     itemType;
-  const inputSummary = summarizeToolInput(item.arguments ?? item.input ?? item.params);
-
-  const call: PiSessionTelemetryToolCall = { toolCallId, toolName, inputSummary };
-  toolCalls.push(call);
+  const input = item.arguments ?? item.input ?? item.params;
+  toolCalls.push({ toolCallId, toolName, inputSummary: summarizeToolInput(input), input });
 }
 
 function absorbUsage(

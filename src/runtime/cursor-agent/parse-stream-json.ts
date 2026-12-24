@@ -1,10 +1,10 @@
-import type { PiSessionTelemetryToolCall } from "../../pi/types.js";
+import type { HarnessToolCall } from "../cli-harness-case.js";
 
 export interface ParsedCursorStreamJson {
   assistantText: string;
   messages: unknown[];
   events: unknown[];
-  toolCalls: PiSessionTelemetryToolCall[];
+  toolCalls: HarnessToolCall[];
   inputTokens: number;
   outputTokens: number;
   parseErrors: string[];
@@ -21,7 +21,7 @@ export function parseCursorStreamJson(stdout: string, fallbackSessionId: string)
   const parseErrors: string[] = [];
   const events: unknown[] = [];
   const messages: unknown[] = [];
-  const toolCalls: PiSessionTelemetryToolCall[] = [];
+  const toolCalls: HarnessToolCall[] = [];
   let assistantText = "";
   let sessionId = fallbackSessionId;
   let inputTokens = 0;
@@ -77,6 +77,7 @@ export function parseCursorStreamJson(stdout: string, fallbackSessionId: string)
         toolCallId,
         toolName,
         inputSummary: summarizeToolInput(record.arguments ?? record.input ?? record.params),
+        input: record.arguments ?? record.input ?? record.params,
       });
     }
 

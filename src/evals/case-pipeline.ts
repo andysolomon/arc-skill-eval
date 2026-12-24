@@ -193,6 +193,7 @@ async function executeCaseVariant(args: {
       workspaceDir: run.workspaceDir,
       assistantText: run.assistantText,
       observations: run.trace.observations,
+      changedFiles: run.changedFiles,
       judge: execution.judge,
       judgeModel,
       agentDir: execution.agentDir,

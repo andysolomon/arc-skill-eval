@@ -28,12 +28,20 @@ export interface JudgeRubric {
   scaleMax: number;
 }
 
+export interface JudgeWorkspaceFile {
+  path: string;
+  content: string;
+  truncated?: boolean;
+}
+
 /** Scoped, condition-blinded run context passed to an LLM judge. */
 export interface LlmJudgeContext {
   /** Original task prompt given to the agent. */
   prompt?: string;
   /** Bounded excerpts of workspace files written or edited during the run. */
-  workspaceFiles?: Array<{ path: string; content: string; truncated?: boolean }>;
+  workspaceFiles?: JudgeWorkspaceFile[];
+  /** Files the agent also changed whose contents are left out: binary, or over the size limits. */
+  omittedFiles?: string[];
   /** Compact summary of tools and commands executed during the run. */
   traceSummary?: string;
 }
@@ -71,6 +79,11 @@ export interface GradeEvalCaseOptions {
   workspaceDir: string;
   /** Final assistant text from the run — default target for `regex-match`. */
   assistantText: string;
+  /**
+   * Workspace-relative files the agent changed, shown to the judge. When
+   * omitted, the files named in the trace's write and edit calls are shown.
+   */
+  changedFiles?: readonly string[];
   /**
    * Captured run trace (tool calls, skill reads, commands, touched files,
    * external calls). Required for behavior/safety assertions; when omitted,
@@ -145,6 +158,7 @@ export async function gradeEvalCase(options: GradeEvalCaseOptions): Promise<Grad
     const context = await buildJudgeContext({
       prompt: options.case.prompt,
       workspaceDir: options.workspaceDir,
+      changedFiles: options.changedFiles,
       observations: options.observations,
     });
 
@@ -351,6 +365,11 @@ export function buildJudgePrompt(input: LlmJudgeInput): string {
     }
     workspaceBlocks.push("=== END WORKSPACE FILES MODIFIED ===");
   }
+  if (input.context?.omittedFiles && input.context.omittedFiles.length > 0) {
+    const names = input.context.omittedFiles;
+    const more = names.length > MAX_JUDGE_OMITTED_NAMES ? ` and ${names.length - MAX_JUDGE_OMITTED_NAMES} more` : "";
+    workspaceBlocks.push("", `Also modified, contents not shown: ${names.slice(0, MAX_JUDGE_OMITTED_NAMES).join(", ")}${more}`);
+  }
   if (input.context?.traceSummary) {
     workspaceBlocks.push("", "=== TRACE SUMMARY ===", input.context.traceSummary, "=== END TRACE SUMMARY ===");
   }
@@ -362,6 +381,8 @@ export function buildJudgePrompt(input: LlmJudgeInput): string {
     "workspace files, and the assertion(s) to check. Decide whether the run satisfies each assertion.",
     "",
     "Rules:",
+    '- "The response" means everything the agent delivered: the assistant text and the workspace files',
+    "  it modified. Content in either one counts.",
     "- Require CONCRETE evidence for PASS. Quote directly from the assistant text or modified",
     "  workspace files, or cite a specific observed action. Never pass on vibes, inference, or",
     "  benefit of the doubt.",
@@ -490,13 +511,16 @@ function extractJsonBlob(raw: string): string | null {
   return null;
 }
 
-const MAX_JUDGE_FILES = 6;
-const MAX_JUDGE_FILE_CHARS = 4_000;
-const MAX_JUDGE_TOTAL_FILE_CHARS = 12_000;
+const MAX_JUDGE_FILES = 20;
+const MAX_JUDGE_FILE_CHARS = 40_000;
+const MAX_JUDGE_TOTAL_FILE_CHARS = 80_000;
+const MAX_JUDGE_OMITTED_NAMES = 50;
+const LOCKFILE = /(^|\/)([^/]+\.lock|[^/]+-lock\.(json|yaml)|bun\.lockb)$/u;
 
 async function buildJudgeContext(options: {
   prompt?: string;
   workspaceDir: string;
+  changedFiles?: readonly string[];
   observations?: EvalTraceObservations;
 }): Promise<LlmJudgeContext | undefined> {
   const context: LlmJudgeContext = {};
@@ -505,10 +529,13 @@ async function buildJudgeContext(options: {
     context.prompt = options.prompt;
   }
 
-  const workspaceFiles = await collectModifiedWorkspaceFiles(options.workspaceDir, options.observations);
-  if (workspaceFiles.length > 0) {
-    context.workspaceFiles = workspaceFiles;
-  }
+  const { files, omitted } = await collectModifiedWorkspaceFiles(
+    options.workspaceDir,
+    options.changedFiles,
+    options.observations,
+  );
+  if (files.length > 0) context.workspaceFiles = files;
+  if (omitted.length > 0) context.omittedFiles = omitted;
 
   const traceSummary = summarizeTraceForJudge(options.observations);
   if (traceSummary) {
@@ -518,44 +545,45 @@ async function buildJudgeContext(options: {
   return Object.keys(context).length > 0 ? context : undefined;
 }
 
+/**
+ * Contents of the files the agent changed, within the judge's size limits. The
+ * files the agent named in a tool call come first and lockfiles last, so the
+ * limits cut the least useful files.
+ */
 async function collectModifiedWorkspaceFiles(
   workspaceDir: string,
+  changedFiles: readonly string[] | undefined,
   observations?: EvalTraceObservations,
-): Promise<Array<{ path: string; content: string; truncated?: boolean }>> {
-  if (!observations) return [];
-  const candidates = Array.from(new Set([...observations.writtenFiles, ...observations.editedFiles]));
-  if (candidates.length === 0) return [];
-
+): Promise<{ files: JudgeWorkspaceFile[]; omitted: string[] }> {
   const root = path.resolve(workspaceDir);
-  const collected: Array<{ path: string; content: string; truncated?: boolean }> = [];
+  const named = [...(observations?.writtenFiles ?? []), ...(observations?.editedFiles ?? [])]
+    .map((file) => path.relative(root, path.resolve(root, file)))
+    .filter((file) => file && !file.startsWith("..") && !path.isAbsolute(file))
+    .map((file) => file.split(path.sep).join("/"));
+  const rank = (file: string) => (LOCKFILE.test(file) ? 2 : named.includes(file) ? 0 : 1);
+  const candidates = [...new Set(changedFiles ?? named)].sort((a, b) => rank(a) - rank(b));
+
+  const files: JudgeWorkspaceFile[] = [];
+  const omitted: string[] = [];
   let budget = MAX_JUDGE_TOTAL_FILE_CHARS;
 
-  for (const relPath of candidates) {
-    if (collected.length >= MAX_JUDGE_FILES || budget <= 0) break;
-    if (!relPath || path.isAbsolute(relPath)) continue;
-    const resolved = path.resolve(root, relPath);
-    const relative = path.relative(root, resolved);
-    if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) continue;
-
-    let raw: string;
-    try {
-      raw = await readFile(resolved, "utf8");
-    } catch {
+  for (const file of candidates) {
+    if (files.length >= MAX_JUDGE_FILES || budget <= 0) {
+      omitted.push(file);
       continue;
     }
-
-    const limit = Math.min(MAX_JUDGE_FILE_CHARS, budget);
-    const truncated = raw.length > limit;
-    const content = truncated ? raw.slice(0, limit) : raw;
+    const raw = await readFile(path.join(root, file), "utf8").catch(() => null);
+    if (raw === null) continue;
+    if (raw.includes("\0")) {
+      omitted.push(file);
+      continue;
+    }
+    const content = raw.slice(0, Math.min(MAX_JUDGE_FILE_CHARS, budget));
     budget -= content.length;
-    collected.push({
-      path: relative.split(path.sep).join("/"),
-      content,
-      ...(truncated ? { truncated: true } : {}),
-    });
+    files.push({ path: file, content, ...(content.length < raw.length ? { truncated: true } : {}) });
   }
 
-  return collected;
+  return { files, omitted };
 }
 
 function summarizeTraceForJudge(observations?: EvalTraceObservations): string | undefined {

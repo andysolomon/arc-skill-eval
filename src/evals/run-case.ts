@@ -20,6 +20,7 @@ import type { DiscoveredEvalSkill } from "./discover.js";
 import type { EvalCase, TimingJson } from "./types.js";
 import { prepareCaseWorkspace } from "./workspace.js";
 import { releaseQuietly, runScopedHandoff } from "../effect/scope.js";
+import { changedWorkspaceFiles, snapshotWorkspace } from "./workspace-changes.js";
 
 export interface RunEvalCaseOptions {
   /** Skill discovered via `discoverEvalSkills`. */
@@ -85,6 +86,8 @@ export interface EvalCaseRunResult {
   contextManifest: ContextManifestJson;
   /** Aggregated tool/context activity observed during the run. */
   toolSummary: ToolSummaryJson;
+  /** Workspace-relative files the agent created or changed, by any means. */
+  changedFiles?: string[];
   /** Workspace-relative staged skill paths to exclude when copying `outputs/`. */
   excludedOutputPaths?: string[];
   /** Idempotent cleanup for the workspace + underlying agent dir. */
@@ -132,6 +135,8 @@ export function runEvalCaseScoped(
       ),
       (copies) => releaseQuietly(copies.cleanup),
     );
+
+    const workspaceBefore = yield* Effect.promise(() => snapshotWorkspace(prepared.workspaceDir));
 
     const skillIdentity = toRuntimeSkillIdentity({
       ...skillFiles,
@@ -201,6 +206,9 @@ export function runEvalCaseScoped(
       trace,
     );
     const toolSummary = buildToolSummary(trace, contextManifest);
+    const changedFiles = yield* Effect.promise(() =>
+      changedWorkspaceFiles(prepared.workspaceDir, workspaceBefore, runtimeResult.stagedSkillPaths),
+    );
 
     return {
       caseId: options.case.id,
@@ -210,6 +218,7 @@ export function runEvalCaseScoped(
       trace,
       contextManifest,
       toolSummary,
+      changedFiles,
       ...(runtimeResult.stagedSkillPaths !== undefined
         ? { excludedOutputPaths: runtimeResult.stagedSkillPaths }
         : {}),

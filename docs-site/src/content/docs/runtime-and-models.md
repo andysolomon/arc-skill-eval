@@ -15,6 +15,7 @@ A run can use two different models:
 
 - The runner model receives the prompt, skill instructions, tools, and fixture workspace.
 - The judge model grades prose assertions. Deterministic assertions such as `file-exists`, `regex-match`, and `json-valid` do not call it.
+- The judge sees the prompt, the agent's final text, and the files the agent created or changed, whichever tool wrote them. Unchanged fixture files, staged skills, `.git`, and `node_modules` are left out. Text is cut at 40,000 characters per file and 80,000 in total, and the judge is told which files were cut or left out.
 
 Pin them independently:
 

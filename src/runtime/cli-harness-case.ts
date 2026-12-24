@@ -36,11 +36,19 @@ export interface CliInvocationResult {
 
 export type CliInvoker = (options: CliInvocationOptions) => Promise<CliInvocationResult>;
 
+/**
+ * A tool call as the harness reported it. `inputSummary` is cut short for the
+ * trace, so commands and file paths are read from `input`, which is not saved.
+ */
+export interface HarnessToolCall extends PiSessionTelemetryToolCall {
+  input?: unknown;
+}
+
 export interface ParsedHarnessOutput {
   assistantText: string;
   messages: unknown[];
   events: unknown[];
-  toolCalls: PiSessionTelemetryToolCall[];
+  toolCalls: HarnessToolCall[];
   inputTokens: number;
   outputTokens: number;
   estimatedCostUsd?: number;
@@ -233,7 +241,7 @@ const READ_TOOLS = new Set(["read", "read_file", "view", "cat", "open_file"]);
 const WRITE_TOOLS = new Set(["write", "write_file", "create", "create_file"]);
 const EDIT_TOOLS = new Set(["edit", "edit_file", "str_replace", "multiedit", "apply_patch"]);
 
-function deriveCliHarnessTelemetry(workspaceRoot: string, toolCalls: PiSessionTelemetryToolCall[]) {
+function deriveCliHarnessTelemetry(workspaceRoot: string, toolCalls: HarnessToolCall[]) {
   const bashCommands: string[] = [];
   const skillReads: PiSessionTelemetrySkillRead[] = [];
   const touchedFiles: PiSessionTelemetryFileTouch[] = [];
@@ -241,7 +249,7 @@ function deriveCliHarnessTelemetry(workspaceRoot: string, toolCalls: PiSessionTe
 
   for (const call of toolCalls) {
     const name = call.toolName.toLowerCase();
-    const parsedInput = parseToolInputSummary(call.inputSummary);
+    const parsedInput = parseToolInput(call.input);
 
     if (SHELL_TOOLS.has(name)) {
       const command = extractStringField(parsedInput, ["command", "cmd", "script"]) ??
@@ -271,7 +279,7 @@ function deriveCliHarnessTelemetry(workspaceRoot: string, toolCalls: PiSessionTe
         touchedFiles.push({
           toolCallId: call.toolCallId,
           toolName,
-          path: filePath,
+          path: toWorkspacePath(workspaceRoot, filePath),
           absolutePath: path.resolve(workspaceRoot, filePath),
         });
       }
@@ -280,7 +288,7 @@ function deriveCliHarnessTelemetry(workspaceRoot: string, toolCalls: PiSessionTe
 
   return {
     entries: [],
-    toolCalls,
+    toolCalls: toolCalls.map(({ toolCallId, toolName, inputSummary }) => ({ toolCallId, toolName, inputSummary })),
     toolResults: [],
     skillReads,
     bashCommands,
@@ -289,9 +297,17 @@ function deriveCliHarnessTelemetry(workspaceRoot: string, toolCalls: PiSessionTe
   };
 }
 
-function parseToolInputSummary(summary: string | undefined): Record<string, unknown> | string | undefined {
-  if (!summary) return undefined;
-  const trimmed = summary.trim();
+/** Claude Code names files by absolute path; paths inside the workspace are reported relative to it. */
+function toWorkspacePath(workspaceRoot: string, filePath: string): string {
+  const relative = path.relative(workspaceRoot, path.resolve(workspaceRoot, filePath));
+  const outside = relative === "" || relative.startsWith("..") || path.isAbsolute(relative);
+  return outside ? filePath : relative.split(path.sep).join("/");
+}
+
+function parseToolInput(input: unknown): Record<string, unknown> | string | undefined {
+  if (typeof input === "object" && input !== null && !Array.isArray(input)) return input as Record<string, unknown>;
+  if (typeof input !== "string") return undefined;
+  const trimmed = input.trim();
   if (trimmed.length === 0) return undefined;
   if (trimmed.startsWith("{")) {
     try {
