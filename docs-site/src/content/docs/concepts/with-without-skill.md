@@ -87,7 +87,7 @@ One run per variant cannot tell an effect from luck. `--trials <n>` runs every c
 
 ## The agent should not know it is being tested
 
-The agent under test works in a temp directory named `project-*`, with nothing in the path that says eval. Every runtime is pointed at a copy of the skill, in a temp directory named `skills-*`, never at the real skill directory. The copy leaves out `evals/` and `evals-runs/`, so the agent cannot read the suite that grades it or earlier results. An `--extra-skill` is copied the same way. The copies are removed after the case, and `context-manifest.json` still names the real `SKILL.md` files.
+The agent under test works in a workspace directory named `project-*`, inside a private temp directory, with nothing in the path that says eval. Each case and each trial gets its own directory. The run removes that directory when the case finishes, including files created next to the workspace, such as a bare git remote. A later case does not see them. `--keep-workspace` leaves the directory in place. Every runtime is pointed at a copy of the skill, in a temp directory named `skills-*`, never at the real skill directory. The copy leaves out `evals/` and `evals-runs/`, so the agent cannot read the suite that grades it or earlier results. An `--extra-skill` is copied the same way. The copies are removed after the case, and `context-manifest.json` still names the real `SKILL.md` files.
 
 The judge is a separate concern. With no `--judge-model`, the model that ran the case also grades it. The run summary counts those cases (`summary.selfJudgedCases`) and the text report says so. Pass `--judge-model` with a different model to avoid it.
 

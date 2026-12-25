@@ -126,7 +126,8 @@ function gradeOutputAssertion(
         return failed(text, `Invalid regex: ${(error as Error).message}`, assertion);
       }
       const match = regex.exec(assistantText);
-      if (!match) return failed(text, "No match in assistant-text", assertion);
+      const label = outputTextLabel(assertion);
+      if (!match) return failed(text, `No match in ${label}`, assertion);
       return {
         text,
         passed: true,
@@ -136,10 +137,11 @@ function gradeOutputAssertion(
     }
     case "exact": {
       const expected = assertion.expected ?? "";
+      const label = outputTextLabel(assertion);
       if (assistantText === expected) {
-        return { text, passed: true, evidence: "Assistant text exactly matched expected output", assertion };
+        return { text, passed: true, evidence: `${label === "transcript" ? "Transcript" : "Assistant text"} exactly matched expected output`, assertion };
       }
-      return failed(text, "Assistant text did not exactly match expected output", assertion);
+      return failed(text, `${label === "transcript" ? "Transcript" : "Assistant text"} did not exactly match expected output`, assertion);
     }
   }
 }
@@ -505,8 +507,13 @@ function resolveInWorkspace(
   return { ok: true, absolutePath: absolute };
 }
 
+function outputTextLabel(assertion: OutputAssertion): string {
+  return assertion.target === "transcript" ? "transcript" : "assistant-text";
+}
+
 function describeRegexTarget(assertion: RegexMatchAssertion): string {
   if (assertion.target && typeof assertion.target === "object" && "file" in assertion.target) return assertion.target.file;
+  if (assertion.target === "transcript") return "transcript";
   return "assistant-text";
 }
 

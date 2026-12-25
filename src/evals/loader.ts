@@ -191,8 +191,12 @@ const RegexMatchAssertion = Schema.Struct({
   pattern: required(nonEmpty, NON_EMPTY),
   flags: optional(Schema.String, STRING),
   target: optional(
-    Schema.Union([Schema.Literal("assistant-text"), Schema.Struct({ file: required(Schema.String, STRING) })]),
-    'must be "assistant-text" or { file: string }',
+    Schema.Union([
+      Schema.Literal("assistant-text"),
+      Schema.Literal("transcript"),
+      Schema.Struct({ file: required(Schema.String, STRING) }),
+    ]),
+    'must be "assistant-text", "transcript", or { file: string }',
   ),
 }).check(compilesAsRegex("pattern"));
 
@@ -224,11 +228,19 @@ const method = <M extends string>(value: M, all: ReadonlyArray<string>) =>
 
 const JUDGE_ONLY = 'is only valid on an output assertion with `method: "judge"`';
 
+const outputTextTarget = {
+  target: optional(
+    Schema.Literals(["reply", "transcript"]),
+    'must be "reply" or "transcript"',
+  ),
+};
+
 const OutputJudge = Schema.Struct({
   ...intentBase,
   kind: Schema.Literal("output"),
   method: method("judge", OUTPUT_METHODS),
   prompt: optional(Schema.String, STRING),
+  ...outputTextTarget,
   threshold: optional(finite("must be a finite number"), "must be a finite number"),
   scaleMax: optional(
     finite("must be a number >= 2").check(Schema.isGreaterThanOrEqualTo(2, { message: "must be a number >= 2" })),
@@ -252,6 +264,7 @@ const OutputRegex = Schema.Struct({
   method: method("regex", OUTPUT_METHODS),
   pattern: required(nonEmpty, NON_EMPTY),
   flags: optional(Schema.String, STRING),
+  ...outputTextTarget,
   threshold: forbidden(JUDGE_ONLY),
   scaleMax: forbidden(JUDGE_ONLY),
 }).check(compilesAsRegex("pattern"));
@@ -261,6 +274,7 @@ const OutputExact = Schema.Struct({
   kind: Schema.Literal("output"),
   method: method("exact", OUTPUT_METHODS),
   expected: required(Schema.String, STRING),
+  ...outputTextTarget,
   threshold: forbidden(JUDGE_ONLY),
   scaleMax: forbidden(JUDGE_ONLY),
 });

@@ -19,6 +19,7 @@ import {
 } from "./types.js";
 import { computeSkillFileUsage } from "../skill-file-usage.js";
 import { writeSkillBenchmark, writeSkillTrials, type TrialOutcome } from "./aggregate.js";
+import { droppedSandboxMocksWarning, forceSandboxWarning, resolveCaseSandbox } from "./sandbox.js";
 
 type CaseOutcome =
   | { kind: "done"; artifacts: CaseRunArtifacts }
@@ -52,8 +53,16 @@ export async function executeEvalRun(plan: EvalRunPlan, options: EvalRunOptions)
     ),
   );
 
+  const warn = (message: string) => {
+    if (options.warn) options.warn(message);
+    else process.stderr.write(`${message}\n`);
+  };
+  if (options.forceSandbox && options.sandbox) {
+    warn(forceSandboxWarning(options.sandbox));
+  }
+
   const outcomes = await Effect.runPromise(
-    Effect.forEach(work, (unit) => Effect.promise(() => runCase(unit, plan, options)), { concurrency }),
+    Effect.forEach(work, (unit) => Effect.promise(() => runCase(unit, plan, options, warn)), { concurrency }),
   );
   if (options.signal?.aborted) {
     throw new EvalRunCancelledError();
@@ -131,13 +140,27 @@ export async function executeEvalRun(plan: EvalRunPlan, options: EvalRunOptions)
   return skillResults;
 }
 
-async function runCase({ planned, evalCase, trial }: CaseWork, plan: EvalRunPlan, options: EvalRunOptions): Promise<CaseOutcome> {
+async function runCase(
+  { planned, evalCase, trial }: CaseWork,
+  plan: EvalRunPlan,
+  options: EvalRunOptions,
+  warn: (message: string) => void,
+): Promise<CaseOutcome> {
   if (options.signal?.aborted) {
     return { kind: "cancelled" };
   }
   const caseId = String(evalCase.id);
   const trialTag = (options.trials ?? 1) > 1 ? { trial } : {};
   const outputDir = trial === 1 ? planned.outputDir : path.join(planned.outputDir, `trial-${trial}`);
+  const resolvedSandbox = resolveCaseSandbox({
+    caseSandbox: evalCase.sandbox,
+    caseMocks: evalCase.sandboxMocks,
+    sandbox: options.sandbox,
+    forceSandbox: options.forceSandbox,
+  });
+  if (!options.forceSandbox && resolvedSandbox.droppedMocks.length > 0) {
+    warn(droppedSandboxMocksWarning(caseId, resolvedSandbox.sandbox, resolvedSandbox.droppedMocks.length));
+  }
   options.onProgress?.({ phase: "case-start", caseId, ...trialTag });
   try {
     const artifacts = await executeCasePipeline({
@@ -155,7 +178,9 @@ async function runCase({ planned, evalCase, trial }: CaseWork, plan: EvalRunPlan
         attachSkill: options.attachSkill,
         extraSkillPaths: options.extraSkillPaths ?? [],
         contextMode: options.contextMode ?? "isolated",
-        sandbox: options.sandbox ?? evalCase.sandbox ?? "none",
+        sandbox: resolvedSandbox.sandbox,
+        keepWorkspace: options.keepWorkspace,
+        warn,
         observabilitySinks: trial === 1 ? (options.observabilitySinks ?? []) : [],
         createSession: options.createSession,
         judge: options.judge,

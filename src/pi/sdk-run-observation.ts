@@ -7,25 +7,81 @@ import { createRuntimeEventRecorder } from "./runtime-event-capture.js";
 export function observePiSdkSession(session: PiSdkSessionLike): {
   events: unknown[];
   isTruncated: () => boolean;
+  /** Text of the last assistant message. Commentary from earlier messages is excluded. */
   getAssistantText: () => string;
+  /** Every assistant text delta, including commentary between tool calls. */
+  getTranscript: () => string;
   unsubscribe: () => void;
 } {
   const recorder = createRuntimeEventRecorder();
-  let assistantText = "";
+  const text = createAssistantTextAccumulator();
   const unsubscribe = session.subscribe((event) => {
     recorder.record(event);
-
-    if (isTextDeltaEvent(event)) {
-      assistantText += event.assistantMessageEvent.delta;
-    }
+    noteAssistantText(text, event);
   });
 
   return {
     events: recorder.events,
     isTruncated: () => recorder.truncated,
-    getAssistantText: () => assistantText,
+    getAssistantText: () => finalAssistantReply(text),
+    getTranscript: () => text.transcript,
     unsubscribe,
   };
+}
+
+interface AssistantTextAccumulator {
+  transcript: string;
+  current: string;
+  closed: string;
+  sawClose: boolean;
+  /** An assistant message has started and not yet ended. */
+  open: boolean;
+}
+
+function createAssistantTextAccumulator(): AssistantTextAccumulator {
+  return { transcript: "", current: "", closed: "", sawClose: false, open: false };
+}
+
+/**
+ * Output grading reads the last assistant message. Earlier text is commentary
+ * between tool calls and stays available as the transcript.
+ */
+function noteAssistantText(state: AssistantTextAccumulator, event: unknown): void {
+  if (isTextDeltaEvent(event)) {
+    state.transcript += event.assistantMessageEvent.delta;
+    state.current += event.assistantMessageEvent.delta;
+    return;
+  }
+
+  const started = messageBoundary(event, "message_start");
+  if (started && isAssistantMessage(started.message)) {
+    if (state.open && state.current.length > 0) {
+      state.closed = state.current;
+      state.sawClose = true;
+      state.current = "";
+    }
+    state.open = true;
+    return;
+  }
+
+  const ended = messageBoundary(event, "message_end");
+  if (ended && isAssistantMessage(ended.message)) {
+    const extracted = extractAssistantMessageText(ended.message);
+    const text = extracted !== null && (extracted.length > 0 || state.current.length === 0)
+      ? extracted
+      : state.current;
+    if (state.current.length === 0 && text.length > 0) state.transcript += text;
+    state.closed = text;
+    state.sawClose = true;
+    state.current = "";
+    state.open = false;
+  }
+}
+
+function finalAssistantReply(state: AssistantTextAccumulator): string {
+  if (state.current.length > 0) return state.current;
+  if (state.sawClose) return state.closed;
+  return "";
 }
 
 export function collectPiSdkUsageMetrics(
@@ -172,6 +228,37 @@ function normalizeThinkingLevel(value: unknown): PiSdkUsageMetrics["thinkingLeve
   return ["off", "minimal", "low", "medium", "high", "xhigh"].includes(value)
     ? value as PiSdkUsageMetrics["thinkingLevel"]
     : null;
+}
+
+function messageBoundary(
+  event: unknown,
+  type: "message_start" | "message_end",
+): { message: unknown } | null {
+  if (typeof event !== "object" || event === null) return null;
+  const record = event as { type?: unknown; message?: unknown };
+  if (record.type !== type || !("message" in record)) return null;
+  return { message: record.message };
+}
+
+function isAssistantMessage(message: unknown): boolean {
+  if (typeof message !== "object" || message === null) return false;
+  const role = (message as { role?: unknown }).role;
+  return role === undefined || role === "assistant";
+}
+
+/** Joined text parts of one assistant message. `null` when the message has no content field. */
+function extractAssistantMessageText(message: unknown): string | null {
+  if (typeof message !== "object" || message === null) return null;
+  const content = (message as { content?: unknown }).content;
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return null;
+  let text = "";
+  for (const part of content) {
+    if (typeof part !== "object" || part === null) continue;
+    const record = part as { type?: unknown; text?: unknown };
+    if (record.type === "text" && typeof record.text === "string") text += record.text;
+  }
+  return text;
 }
 
 function isTextDeltaEvent(

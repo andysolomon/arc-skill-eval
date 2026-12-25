@@ -333,6 +333,7 @@ async function finishPiSdkCaseRun(
       sessionId: session.sessionId,
       sessionFile: session.sessionFile,
       assistantText: observation.getAssistantText(),
+      transcript: observation.getTranscript(),
       messages: snapshotValue([...session.messages]),
       events: observation.events,
       eventsTruncated: observation.isTruncated(),

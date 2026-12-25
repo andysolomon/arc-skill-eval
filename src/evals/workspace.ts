@@ -9,12 +9,19 @@ import type { DiscoveredSkillFiles } from "../load/source-types.js";
 import type { BlindName } from "../runtime/stage-skill.js";
 
 export const CASE_WORKSPACE_PREFIX: BlindName<"project-"> = "project-";
+/** Private parent of one case. Not named `project-*`, so a glob of those leftovers cannot see it. */
+const CASE_TEMP_ROOT_PREFIX: BlindName<"work-"> = "work-";
 
 export interface PreparedCaseWorkspace {
   workspaceDir: string;
+  /**
+   * Host env for a non-sandboxed agent. `TMPDIR` is the private parent of
+   * {@link workspaceDir}, so temp files and sibling bare repos land there.
+   */
+  env: Record<string, string>;
   /** Present when setup.kind === "fixture"; owns fixture env + teardown hooks. */
   materializedFixture?: MaterializedFixture;
-  /** Idempotent: fixture teardown + rm of the temp workspace. */
+  /** Idempotent: fixture teardown, then removal of the private temp directory. */
   cleanup: () => Promise<void>;
 }
 
@@ -27,16 +34,33 @@ export async function prepareCaseWorkspace(options: {
   setup?: WorkspaceSetup;
   files?: string[];
   skillFiles: DiscoveredSkillFiles;
+  /** Leave the private temp directory in place. Fixture teardown still runs. */
+  keep?: boolean;
+  warn?: (message: string) => void;
 }): Promise<PreparedCaseWorkspace> {
-  const workspaceDir = await mkdtemp(path.join(tmpdir(), CASE_WORKSPACE_PREFIX));
+  const caseTmpDir = await mkdtemp(path.join(tmpdir(), CASE_TEMP_ROOT_PREFIX));
+  let workspaceDir: string;
+  try {
+    workspaceDir = await mkdtemp(path.join(caseTmpDir, CASE_WORKSPACE_PREFIX));
+  } catch (error) {
+    await rm(caseTmpDir, { recursive: true, force: true });
+    throw error;
+  }
+  const env = { TMPDIR: caseTmpDir, TMP: caseTmpDir, TEMP: caseTmpDir };
   let workspaceCleaned = false;
   let materializedFixture: MaterializedFixture | undefined;
+  const keep = options.keep === true;
+  if (keep) {
+    options.warn?.(`Keeping case temp dir ${caseTmpDir}.`);
+  }
 
   const cleanup = async () => {
     if (!workspaceCleaned) {
       workspaceCleaned = true;
       await materializedFixture?.cleanup().catch(() => undefined);
-      await rm(workspaceDir, { recursive: true, force: true });
+      if (!keep) {
+        await rm(caseTmpDir, { recursive: true, force: true });
+      }
     }
   };
 
@@ -47,6 +71,7 @@ export async function prepareCaseWorkspace(options: {
         setup: options.setup,
         workspaceDir,
         skillFiles: options.skillFiles,
+        baseEnv: { ...process.env, ...env },
       });
     }
 
@@ -64,6 +89,7 @@ export async function prepareCaseWorkspace(options: {
 
   return {
     workspaceDir,
+    env,
     materializedFixture,
     cleanup,
   };
@@ -90,6 +116,7 @@ async function materializeWorkspaceSetup(options: {
   setup: WorkspaceSetup;
   workspaceDir: string;
   skillFiles: DiscoveredSkillFiles;
+  baseEnv: NodeJS.ProcessEnv;
 }): Promise<MaterializedFixture | undefined> {
   switch (options.setup.kind) {
     case "empty":
@@ -106,7 +133,12 @@ async function materializeWorkspaceSetup(options: {
         fixture: options.setup.fixture,
         skillFiles: options.skillFiles,
         workspaceDir: options.workspaceDir,
+        baseEnv: options.baseEnv,
       });
+    default: {
+      const unreachable: never = options.setup;
+      return unreachable;
+    }
   }
 }
 

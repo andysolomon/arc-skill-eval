@@ -48,6 +48,10 @@ export interface RunEvalCaseOptions {
    * {@link createJustBashCodingTools}.
    */
   sandbox?: SandboxMode;
+  /** Leave this case's private temp directory on disk after grading. */
+  keepWorkspace?: boolean;
+  /** Receives the kept temp directory path when {@link keepWorkspace} is set. */
+  warn?: (message: string) => void;
   /**
    * Test-injection hook. When provided, replaces the real Pi SDK session
    * so tests can assert on prompt flow without calling the API.
@@ -77,6 +81,11 @@ export interface EvalCaseRunResult {
   assistantText: string;
   /** Absolute path to the per-case workspace (populated if `files` declared). */
   workspaceDir: string;
+  /**
+   * Every assistant text block, including commentary between tool calls.
+   * Output assertions grade {@link assistantText} unless they opt into this.
+   */
+  transcript: string;
   /** Token/duration summary ready to write to `timing.json`. */
   timing: TimingJson;
   /** Normalized trace for downstream grading / reporting. */
@@ -121,6 +130,8 @@ export function runEvalCaseScoped(
           setup: options.case.setup,
           files: options.case.files,
           skillFiles,
+          keep: options.keepWorkspace,
+          warn: options.warn,
         }),
       ),
       (workspace) => releaseQuietly(workspace.cleanup),
@@ -147,7 +158,6 @@ export function runEvalCaseScoped(
         skill: skillIdentity,
         case: { caseId, prompt: options.case.prompt, skillName: skillIdentity.name },
         workspaceDir: prepared.workspaceDir,
-        workspaceEnv: prepared.materializedFixture?.env,
         agentDir: options.agentDir,
         model: options.model,
         createSession: options.createSession,
@@ -156,6 +166,10 @@ export function runEvalCaseScoped(
         contextMode: options.contextMode,
         sandbox: options.sandbox,
         sandboxMocks: options.case.sandboxMocks,
+        workspaceEnv: {
+          ...(options.sandbox === "just-bash" ? {} : prepared.env),
+          ...prepared.materializedFixture?.env,
+        },
         signal,
       }),
     );
@@ -205,6 +219,7 @@ export function runEvalCaseScoped(
     return {
       caseId: options.case.id,
       assistantText: runtimeResult.session.assistantText,
+      transcript: runtimeResult.session.transcript ?? runtimeResult.session.assistantText,
       workspaceDir: prepared.workspaceDir,
       timing,
       trace,

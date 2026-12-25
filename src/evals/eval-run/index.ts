@@ -7,6 +7,7 @@ import type { EvalRunOptions, EvalRunResult, SkillRunResult } from "./types.js";
 export * from "./types.js";
 export { planEvalRun, filterCases, buildRunId, normalizeIteration } from "./plan.js";
 export { executeEvalRun } from "./execute.js";
+export { resolveCaseSandbox, forceSandboxWarning, droppedSandboxMocksWarning } from "./sandbox.js";
 export { aggregateEvalRun, writeSkillBenchmark, writeSkillTrials } from "./aggregate.js";
 
 /**
