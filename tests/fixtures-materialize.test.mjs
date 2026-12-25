@@ -112,6 +112,13 @@ test("materializeFixture surfaces setup failures with hook artifacts and a clean
   await writeFile(path.join(skillFiles.skillDir, "skill.eval.ts"), "export default {};\n", "utf8");
   await writeFile(path.join(fixtureSourceDir, "README.md"), "fixture readme\n", "utf8");
 
+  // npm test sets npm_config_prefix. A login shell then sources nvm and
+  // prepends a warning to the hook's stderr, so the failure no longer says
+  // only what the hook wrote. The error must carry that stderr either way.
+  const previousPrefix = process.env.npm_config_prefix;
+  const previousShell = process.env.SHELL;
+  process.env.npm_config_prefix = "/";
+  process.env.SHELL = "/bin/bash";
   try {
     let caughtError;
 
@@ -132,6 +139,10 @@ test("materializeFixture surfaces setup failures with hook artifacts and a clean
     assert.equal(caughtError.hookResult?.phase, "setup");
     assert.equal(caughtError.hookResult?.exitCode, 7);
     assert.equal(caughtError.hookResult?.stderr, "boom");
+    assert.match(caughtError.message, /Fixture setup hook failed for alpha/);
+    assert.match(caughtError.message, /exit 7/);
+    assert.match(caughtError.message, /boom/);
+    assert.doesNotMatch(caughtError.hookResult?.stderr ?? "", /npm_config_prefix/);
     assert.ok(caughtError.fixture);
 
     const cleanup = await caughtError.fixture.cleanup();
@@ -140,6 +151,10 @@ test("materializeFixture surfaces setup failures with hook artifacts and a clean
     assert.equal(cleanup.teardown, null);
     await assert.rejects(() => access(caughtError.fixture.workspaceDir, fsConstants.F_OK));
   } finally {
+    if (previousPrefix === undefined) delete process.env.npm_config_prefix;
+    else process.env.npm_config_prefix = previousPrefix;
+    if (previousShell === undefined) delete process.env.SHELL;
+    else process.env.SHELL = previousShell;
     await rm(tempRoot, { recursive: true, force: true });
   }
 });
