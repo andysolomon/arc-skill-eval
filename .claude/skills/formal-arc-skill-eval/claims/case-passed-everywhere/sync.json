@@ -1,8 +1,8 @@
 {
-  "commit": "082cd92",
-  "uncommitted": true,
+  "commit": "bd1d1c3",
+  "uncommitted": false,
   "covered": {
-    "package-lock.json": "56c4ff0df86e6d680fee77c694db822d6b2da739b8d4e4ed1c66a682f8ea2bc2",
+    "package-lock.json": "e6775aa25ce2310afcdc386433f852bba75fd082f19495efbbeabfad65b09e8a",
     "src/cli/render.ts": "9a34d749ea6a59132ba03d7f0db1905a18e1406ea85ac2a411b483024e5728b1",
     "src/cli/run-cli.ts": "7aaa79bd22b41cf71610af43675690cd749ff0c5e1a8bd213977f4939d0668c8",
     "src/cli/run-evals-command.ts": "9ab8079fd265dad4e20f6fc7fd101cd8358013425446d42d0e6c555a306edbc8",
