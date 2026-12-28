@@ -1,3 +1,11 @@
+## [0.31.3](https://github.com/andysolomon/arc-skill-eval/compare/v0.31.2...v0.31.3) (2026-12-28)
+
+### Bug Fixes
+
+* **deps:** bump the pi group with 8 updates ([#281](https://github.com/andysolomon/arc-skill-eval/issues/281)) ([77a5910](https://github.com/andysolomon/arc-skill-eval/commit/77a5910da1092b488c458e7a3332d05dbd95c416))
+* **evals:** show the judge every file the agent changed ([39bab3a](https://github.com/andysolomon/arc-skill-eval/commit/39bab3a4b4afe94a838ced86f87afc2ce7d40395))
+* **runtime:** pass the reasoning effort through to Claude Code ([082cd92](https://github.com/andysolomon/arc-skill-eval/commit/082cd926fa33c71ca4741c92332b18558dba224b))
+
 ## [0.31.2](https://github.com/andysolomon/arc-skill-eval/compare/v0.31.1...v0.31.2) (2026-12-20)
 
 ### Bug Fixes
