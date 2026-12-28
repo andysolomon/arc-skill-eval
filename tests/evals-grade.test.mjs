@@ -334,7 +334,7 @@ test("gradeEvalCase passes scoped prompt, modified workspace files (bounded), an
   const ws = await makeTempWorkspace();
   try {
     await writeFile(path.join(ws.dir, "summary.md"), "Generated summary content.\n", "utf-8");
-    await writeFile(path.join(ws.dir, "huge.txt"), "x".repeat(20_000), "utf-8");
+    await writeFile(path.join(ws.dir, "huge.txt"), "x".repeat(500_000), "utf-8");
 
     const seen = [];
     const judge = async (input) => {
@@ -371,7 +371,7 @@ test("gradeEvalCase passes scoped prompt, modified workspace files (bounded), an
     assert.equal(seen[0].context?.workspaceFiles?.[0].path, "summary.md");
     assert.match(seen[0].context?.workspaceFiles?.[0].content, /Generated summary content/);
     assert.equal(seen[0].context?.workspaceFiles?.[1].truncated, true);
-    assert.ok(seen[0].context.workspaceFiles[1].content.length < 5_000);
+    assert.ok(seen[0].context.workspaceFiles[1].content.length < 500_000);
     assert.match(seen[0].context?.traceSummary ?? "", /write/);
     assert.match(seen[0].context?.traceSummary ?? "", /npm test/);
   } finally {

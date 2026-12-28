@@ -1,10 +1,10 @@
-import type { PiSessionTelemetryToolCall } from "../../pi/types.js";
+import type { HarnessToolCall } from "../cli-harness-case.js";
 
 export interface ParsedClaudeStreamJson {
   assistantText: string;
   messages: unknown[];
   events: unknown[];
-  toolCalls: PiSessionTelemetryToolCall[];
+  toolCalls: HarnessToolCall[];
   inputTokens: number;
   outputTokens: number;
   estimatedCostUsd?: number;
@@ -25,7 +25,7 @@ export function parseClaudeStreamJson(stdout: string, fallbackSessionId: string)
   const parseErrors: string[] = [];
   const events: unknown[] = [];
   const messages: unknown[] = [];
-  const toolCalls: PiSessionTelemetryToolCall[] = [];
+  const toolCalls: HarnessToolCall[] = [];
   let assistantText = "";
   let sessionId = fallbackSessionId;
   let inputTokens = 0;
@@ -182,7 +182,7 @@ function extractContentText(record: Record<string, unknown>): string | undefined
 
 function absorbToolUses(
   record: Record<string, unknown>,
-  toolCalls: PiSessionTelemetryToolCall[],
+  toolCalls: HarnessToolCall[],
   nextId: () => string,
 ): void {
   const message = asRecord(record.message);
@@ -205,7 +205,7 @@ function absorbToolUses(
 
 function pushToolCall(
   source: Record<string, unknown>,
-  toolCalls: PiSessionTelemetryToolCall[],
+  toolCalls: HarnessToolCall[],
   nextId: () => string,
 ): void {
   const toolCallId =
@@ -216,8 +216,8 @@ function pushToolCall(
     (typeof source.name === "string" && source.name) ||
     (typeof source.tool_name === "string" && source.tool_name) ||
     "tool";
-  const inputSummary = summarizeToolInput(source.input ?? source.arguments ?? source.params);
-  toolCalls.push({ toolCallId, toolName, inputSummary });
+  const input = source.input ?? source.arguments ?? source.params;
+  toolCalls.push({ toolCallId, toolName, inputSummary: summarizeToolInput(input), input });
 }
 
 function absorbUsage(

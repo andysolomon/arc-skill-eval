@@ -1,10 +1,10 @@
-import type { PiSessionTelemetryToolCall } from "../../pi/types.js";
+import type { HarnessToolCall } from "../cli-harness-case.js";
 
 export interface ParsedCopilotJsonl {
   assistantText: string;
   messages: unknown[];
   events: unknown[];
-  toolCalls: PiSessionTelemetryToolCall[];
+  toolCalls: HarnessToolCall[];
   inputTokens: number;
   outputTokens: number;
   parseErrors: string[];
@@ -21,7 +21,7 @@ export function parseCopilotJsonl(stdout: string, fallbackSessionId: string): Pa
   const parseErrors: string[] = [];
   const events: unknown[] = [];
   const messages: unknown[] = [];
-  const toolCalls: PiSessionTelemetryToolCall[] = [];
+  const toolCalls: HarnessToolCall[] = [];
   let assistantText = "";
   let sessionId = fallbackSessionId;
   let inputTokens = 0;
@@ -75,6 +75,7 @@ export function parseCopilotJsonl(stdout: string, fallbackSessionId: string): Pa
           (typeof record.toolName === "string" && record.toolName) ||
           "tool",
         inputSummary: summarizeToolInput(record.arguments ?? record.input ?? record.params),
+        input: record.arguments ?? record.input ?? record.params,
       });
     }
 
