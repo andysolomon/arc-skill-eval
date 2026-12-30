@@ -96,7 +96,7 @@ export async function materializeFixture(options: MaterializeFixtureOptions): Pr
 
     if (materialized.setup.failed) {
       throw new FixtureMaterializationError(
-        `Fixture setup hook failed for ${options.skillFiles.skillName}: ${options.fixture.setup}`,
+        formatHookFailure(options.skillFiles.skillName, options.fixture.setup, materialized.setup),
         {
           fixture: materialized,
           hookResult: materialized.setup,
@@ -116,8 +116,12 @@ export function resolveFixtureSourcePath(options: ResolveFixtureSourcePathOption
 }
 
 export async function runFixtureHook(options: RunFixtureHookOptions): Promise<HookExecutionResult> {
-  const shell = process.platform === "win32" ? process.env.ComSpec ?? "cmd.exe" : process.env.SHELL ?? "/bin/sh";
-  const args = process.platform === "win32" ? ["/d", "/s", "/c", options.command] : ["-lc", options.command];
+  // A login shell (`$SHELL -lc`) sources the user's profile. Under nvm that
+  // prints a warning onto stderr whenever npm_config_prefix is set, which
+  // `npm test` does, and the warning was reported as the hook's own failure.
+  // Run the command in a non-login shell so the hook's stderr is only its own.
+  const shell = process.platform === "win32" ? process.env.ComSpec ?? "cmd.exe" : "/bin/sh";
+  const args = process.platform === "win32" ? ["/d", "/s", "/c", options.command] : ["-c", options.command];
   const startedAt = new Date();
 
   const result = await runProcessPromise(shell, args, { cwd: options.workspaceDir, env: options.env });
@@ -135,6 +139,13 @@ export async function runFixtureHook(options: RunFixtureHookOptions): Promise<Ho
     stderr: result.stderr,
     failed: result.exitCode !== 0,
   };
+}
+
+function formatHookFailure(skillName: string, command: string, hookResult: HookExecutionResult): string {
+  const stderr = hookResult.stderr.trim();
+  const detail = stderr.length > 0 ? `\n${stderr}` : "";
+  const exitCode = hookResult.exitCode ?? "unknown";
+  return `Fixture ${hookResult.phase} hook failed for ${skillName} (exit ${exitCode}): ${command}${detail}`;
 }
 
 async function copyDirectoryContents(sourceDir: string, targetDir: string): Promise<void> {
